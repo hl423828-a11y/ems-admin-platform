@@ -1409,9 +1409,7 @@ export async function getEnergyFlowApi(params: {
     const makeRow = (tier: string, nodeName: string, inputVal: number, subMeterSum: number) => {
       const diffVal = Math.max(0, inputVal - subMeterSum)
       const lossRate = inputVal ? Number(((diffVal / inputVal) * 100).toFixed(2)) : 0
-      const status =
-        lossRate > 5 ? ('danger' as const) : lossRate > 3 ? ('warning' as const) : ('normal' as const)
-      return { tier, nodeName, inputVal, subMeterSum, diffVal, lossRate, status }
+      return { tier, nodeName, inputVal, subMeterSum, diffVal, lossRate }
     }
 
     balanceRows = [
@@ -1477,9 +1475,7 @@ export async function getEnergyFlowApi(params: {
     const makeRow = (tier: string, nodeName: string, inputVal: number, subMeterSum: number) => {
       const diffVal = Math.max(0, inputVal - subMeterSum)
       const lossRate = inputVal ? Number(((diffVal / inputVal) * 100).toFixed(2)) : 0
-      const status =
-        lossRate > 5 ? ('danger' as const) : lossRate > 3 ? ('warning' as const) : ('normal' as const)
-      return { tier, nodeName, inputVal, subMeterSum, diffVal, lossRate, status }
+      return { tier, nodeName, inputVal, subMeterSum, diffVal, lossRate }
     }
 
     balanceRows = [

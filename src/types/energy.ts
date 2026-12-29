@@ -369,7 +369,6 @@ export interface EnergyBalanceRow {
   subMeterSum: number
   diffVal: number
   lossRate: number // %
-  status: 'normal' | 'warning' | 'danger'
 }
 
 export interface EnergyFlowResult {

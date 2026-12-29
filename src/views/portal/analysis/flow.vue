@@ -125,22 +125,13 @@
       <div class="rounded-[8px] border border-[var(--ems-border)] bg-[var(--ems-surface)] px-4 py-3.5 min-w-0">
         <div class="text-[12px] font-medium text-[var(--ems-text-secondary)]">综合损耗率</div>
         <div class="mt-1.5 flex items-baseline gap-1 whitespace-nowrap">
-          <span
-            class="text-[22px] font-semibold tracking-tight tnum"
-            :class="
-              (result?.overallLossRate ?? 0) > 5
-                ? 'text-[#DC2626]'
-                : (result?.overallLossRate ?? 0) > 3
-                  ? 'text-[#D97706]'
-                  : 'text-[#059669]'
-            "
-          >
+          <span class="text-[22px] font-semibold tracking-tight text-[var(--ems-text-primary)] tnum">
             {{ (result?.overallLossRate ?? 0).toFixed(2) }}
           </span>
           <span class="text-[12px] text-[var(--ems-text-muted)]">%</span>
         </div>
         <div class="mt-1.5 text-[12px] text-[var(--ems-text-muted)]">
-          标准阈值 ≤ 3.00%
+          未计量差额占总输入比例
         </div>
       </div>
     </div>
@@ -234,29 +225,11 @@
             </span>
           </template>
         </el-table-column>
-        <el-table-column prop="lossRate" label="损耗率" align="right" width="102">
+        <el-table-column prop="lossRate" label="损耗率" align="right" width="110">
           <template #default="{ row }">
-            <span
-              class="tnum font-medium"
-              :class="
-                row.lossRate > 5
-                  ? 'text-[#DC2626]'
-                  : row.lossRate > 3
-                    ? 'text-[#D97706]'
-                    : 'text-[#059669]'
-              "
-            >
+            <span class="tnum font-medium text-[var(--ems-text-primary)]">
               {{ row.lossRate.toFixed(2) }}%
             </span>
-          </template>
-        </el-table-column>
-        <el-table-column prop="status" label="平衡状态" width="112">
-          <template #default="{ row }">
-            <StatusBadge
-              :type="row.status === 'danger' ? 'danger' : row.status === 'warning' ? 'warning' : 'success'"
-              :text="row.status === 'danger' ? '损耗超标' : row.status === 'warning' ? '偏高关注' : '平衡正常'"
-              dot
-            />
           </template>
         </el-table-column>
       </el-table>
@@ -272,7 +245,6 @@ import * as echarts from 'echarts'
 import { getEnergyFlowApi } from '@/api/energy'
 import { usePortalStore } from '@/stores/portal'
 import { useAppStore } from '@/stores/app'
-import StatusBadge from '@/components/StatusBadge.vue'
 import type { EnergyFlowResult, EnergyMedium } from '@/types/energy'
 
 const portalStore = usePortalStore()
@@ -455,13 +427,11 @@ function exportChartPng() {
 function exportCsv() {
   if (!result.value) return
   const u = result.value.unit
-  const headers = ['计量层级', '总表节点', `总表输入(${u})`, `下级汇总(${u})`, `差额/损耗(${u})`, '损耗率(%)', '平衡状态']
-  const statusLabel = (s: 'normal' | 'warning' | 'danger') =>
-    s === 'danger' ? '损耗超标' : s === 'warning' ? '偏高关注' : '平衡正常'
+  const headers = ['计量层级', '总表节点', `总表输入(${u})`, `下级汇总(${u})`, `差额/损耗(${u})`, '损耗率(%)']
   const lines = [
     headers.join(','),
     ...result.value.balanceRows.map((r) =>
-      [r.tier, r.nodeName, r.inputVal, r.subMeterSum, r.diffVal, r.lossRate.toFixed(2), statusLabel(r.status)].join(',')
+      [r.tier, r.nodeName, r.inputVal, r.subMeterSum, r.diffVal, r.lossRate.toFixed(2)].join(',')
     )
   ]
   const blob = new Blob(['\uFEFF' + lines.join('\n')], { type: 'text/csv;charset=utf-8;' })
