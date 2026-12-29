@@ -109,6 +109,15 @@
             </kbd>
           </button>
 
+          <button
+            type="button"
+            class="h-8 px-2.5 inline-flex items-center gap-1.5 rounded-[6px] ems-header-control text-[12.5px] font-medium text-[var(--ems-text-regular)] hover:text-[var(--ems-primary)]"
+            @click="router.push('/portal/workspace')"
+          >
+            <LayoutGrid :size="14" :stroke-width="1.6" />
+            <span class="hidden sm:inline">业务工作台</span>
+          </button>
+
           <ThemeSwitcher />
 
           <!-- 右上角用户账号下拉菜单（240px 极简规范） -->
@@ -168,6 +177,10 @@
                 </div>
 
                 <div class="p-1">
+                  <el-dropdown-item command="portal" class="ems-user-menu-item">
+                    <LayoutGrid :size="14" :stroke-width="1.6" class="mr-2 text-[#64748B] shrink-0" />
+                    <span>切换至前台业务端</span>
+                  </el-dropdown-item>
                   <el-dropdown-item command="password" class="ems-user-menu-item">
                     <KeyRound :size="14" :stroke-width="1.6" class="mr-2 text-[#64748B] shrink-0" />
                     <span>修改密码</span>
@@ -209,6 +222,7 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import {
   ChevronDown,
   KeyRound,
+  LayoutGrid,
   LogOut,
   PanelLeftClose,
   PanelLeftOpen,
@@ -255,7 +269,9 @@ onMounted(() => {
 onBeforeUnmount(() => window.removeEventListener('keydown', handleKeydown))
 
 function handleUserCommand(cmd: string) {
-  if (cmd === 'password') {
+  if (cmd === 'portal') {
+    router.push('/portal/workspace')
+  } else if (cmd === 'password') {
     pwdDialogVisible.value = true
   } else if (cmd === 'logout') {
     handleLogout()

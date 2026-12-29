@@ -1,0 +1,490 @@
+import type {
+  EnergyAlertItem,
+  EnergyReportItem,
+  FactoryOption,
+  LightingCircuit,
+  RealtimeMeterPoint,
+  WorkspaceTodoItem
+} from '@/types/energy'
+
+export const PORTAL_FACTORIES: FactoryOption[] = [
+  { id: 'ent-fac-1', name: '苏州高新第一工厂', code: 'HN-HD-F01', annualQuotaTce: 18500 },
+  { id: 'ent-fac-2', name: '无锡精密装备第二工厂', code: 'HN-HD-F02', annualQuotaTce: 14200 },
+  { id: 'ent-park-1', name: '苏州零碳产业园', code: 'HN-SZLT-PARK', annualQuotaTce: 12400 }
+]
+
+export const SEED_ENERGY_ALERTS: EnergyAlertItem[] = [
+  {
+    id: 'alt-1001',
+    factoryId: 'ent-fac-1',
+    factoryName: '苏州高新第一工厂',
+    deviceName: '1# 主变进线柜 (10kV)',
+    level: 'danger',
+    category: '需量越限',
+    message: '15分钟滑动需量达到 4,680 kW，接近申报需量上限 4,800 kW (97.5%)',
+    occurredAt: '2026-12-29 20:55',
+    status: 'pending'
+  },
+  {
+    id: 'alt-1002',
+    factoryId: 'ent-fac-2',
+    factoryName: '无锡精密装备第二工厂',
+    deviceName: '热处理 2# 罩式炉总表',
+    level: 'warning',
+    category: '功率因数',
+    message: '实时功率因数 0.87 低于力调标准 0.90，持续超过 20 分钟',
+    occurredAt: '2026-12-29 20:18',
+    status: 'pending'
+  },
+  {
+    id: 'alt-1003',
+    factoryId: 'ent-fac-1',
+    factoryName: '苏州高新第一工厂',
+    deviceName: '冲压车间 B2 智能照明回路',
+    level: 'warning',
+    category: '照明异常',
+    message: '非排班时段检测到照度回路持续满载开启 (18.4 kW)',
+    occurredAt: '2026-12-29 19:40',
+    status: 'acknowledged'
+  },
+  {
+    id: 'alt-1004',
+    factoryId: 'ent-park-1',
+    factoryName: '苏州零碳产业园',
+    deviceName: '储能站通信网关 GW-04',
+    level: 'info',
+    category: '通讯离线',
+    message: '边缘网关 MQTT 心跳超时 12 分钟，已自动切换缓存补传',
+    occurredAt: '2026-12-29 18:12',
+    status: 'resolved'
+  },
+  {
+    id: 'alt-1005',
+    factoryId: 'ent-fac-2',
+    factoryName: '无锡精密装备第二工厂',
+    deviceName: '空压站 3# 螺杆机',
+    level: 'warning',
+    category: '非生产空转',
+    message: '产线停机期间空载运行超过 35 分钟，预计浪费电量 42 kWh',
+    occurredAt: '2026-12-29 17:05',
+    status: 'pending'
+  }
+]
+
+export const SEED_WORKSPACE_TODOS: WorkspaceTodoItem[] = [
+  {
+    id: 'todo-1',
+    title: '核查苏州一厂 1# 主变 15min 需量峰值预警',
+    factoryName: '苏州高新第一工厂',
+    dueAt: '2026-12-29 22:00',
+    priority: 'high',
+    routePath: '/portal/monitor',
+    done: false
+  },
+  {
+    id: 'todo-2',
+    title: '关闭冲压车间非排班区域高棚照明回路',
+    factoryName: '苏州高新第一工厂',
+    dueAt: '2026-12-29 21:30',
+    priority: 'high',
+    routePath: '/portal/lighting',
+    done: false
+  },
+  {
+    id: 'todo-3',
+    title: '导出 12 月分时电费模拟核对单并提交财务',
+    factoryName: '集团汇总',
+    dueAt: '2026-12-30 17:00',
+    priority: 'medium',
+    routePath: '/portal/reports',
+    done: false
+  },
+  {
+    id: 'todo-4',
+    title: '复核无锡二厂热处理车间尖峰时段负荷转移效果',
+    factoryName: '无锡精密装备第二工厂',
+    dueAt: '2026-12-31 12:00',
+    priority: 'low',
+    routePath: '/portal/analysis',
+    done: true
+  }
+]
+
+export const SEED_REALTIME_METERS: RealtimeMeterPoint[] = [
+  {
+    id: 'm-101',
+    factoryId: 'ent-fac-1',
+    factoryName: '苏州高新第一工厂',
+    workshopName: '全厂高压进线',
+    meterCode: 'SZ-HV-001',
+    meterName: '1# 主变总进线柜',
+    medium: 'electricity',
+    voltageLevel: '10kV',
+    powerKw: 4680,
+    loadRate: 92.4,
+    powerFactor: 0.94,
+    todayKwh: 68420,
+    demand15mKw: 4680,
+    demandLimitKw: 4800,
+    online: true,
+    updatedAt: '2026-12-29 21:20'
+  },
+  {
+    id: 'm-102',
+    factoryId: 'ent-fac-1',
+    factoryName: '苏州高新第一工厂',
+    workshopName: '冲压焊装车间',
+    meterCode: 'SZ-WS-011',
+    meterName: '冲压一二线动力柜',
+    medium: 'electricity',
+    voltageLevel: '380V',
+    powerKw: 1840,
+    loadRate: 76.7,
+    powerFactor: 0.93,
+    todayKwh: 26310,
+    demand15mKw: 1890,
+    demandLimitKw: 2200,
+    online: true,
+    updatedAt: '2026-12-29 21:20'
+  },
+  {
+    id: 'm-103',
+    factoryId: 'ent-fac-1',
+    factoryName: '苏州高新第一工厂',
+    workshopName: '精密涂装车间',
+    meterCode: 'SZ-WS-022',
+    meterName: '涂装烘道及空调总表',
+    medium: 'electricity',
+    voltageLevel: '380V',
+    powerKw: 1295,
+    loadRate: 68.2,
+    powerFactor: 0.95,
+    todayKwh: 19840,
+    demand15mKw: 1340,
+    demandLimitKw: 1800,
+    online: true,
+    updatedAt: '2026-12-29 21:20'
+  },
+  {
+    id: 'm-104',
+    factoryId: 'ent-fac-1',
+    factoryName: '苏州高新第一工厂',
+    workshopName: '动力站房',
+    meterCode: 'SZ-UT-003',
+    meterName: '空压冷冻站总表',
+    medium: 'electricity',
+    voltageLevel: '10kV',
+    powerKw: 912,
+    loadRate: 73.0,
+    powerFactor: 0.96,
+    todayKwh: 15490,
+    demand15mKw: 940,
+    demandLimitKw: 1200,
+    online: true,
+    updatedAt: '2026-12-29 21:20'
+  },
+  {
+    id: 'm-201',
+    factoryId: 'ent-fac-2',
+    factoryName: '无锡精密装备第二工厂',
+    workshopName: '全厂高压进线',
+    meterCode: 'WX-HV-001',
+    meterName: '东区 110kV 变电站总表',
+    medium: 'electricity',
+    voltageLevel: '110kV',
+    powerKw: 3420,
+    loadRate: 71.3,
+    powerFactor: 0.91,
+    todayKwh: 51280,
+    demand15mKw: 3490,
+    demandLimitKw: 4200,
+    online: true,
+    updatedAt: '2026-12-29 21:20'
+  },
+  {
+    id: 'm-202',
+    factoryId: 'ent-fac-2',
+    factoryName: '无锡精密装备第二工厂',
+    workshopName: '热处理车间',
+    meterCode: 'WX-HT-008',
+    meterName: '2# 罩式退火炉总表',
+    medium: 'electricity',
+    voltageLevel: '380V',
+    powerKw: 1460,
+    loadRate: 81.1,
+    powerFactor: 0.87,
+    todayKwh: 22150,
+    demand15mKw: 1510,
+    demandLimitKw: 1750,
+    online: true,
+    updatedAt: '2026-12-29 21:20'
+  },
+  {
+    id: 'm-301',
+    factoryId: 'ent-park-1',
+    factoryName: '苏州零碳产业园',
+    workshopName: '园区微电网',
+    meterCode: 'PK-MG-001',
+    meterName: '园区主网并网计量点',
+    medium: 'electricity',
+    voltageLevel: '10kV',
+    powerKw: 1620,
+    loadRate: 54.0,
+    powerFactor: 0.97,
+    todayKwh: 24600,
+    demand15mKw: 1680,
+    demandLimitKw: 2800,
+    online: true,
+    updatedAt: '2026-12-29 21:20'
+  },
+  {
+    id: 'm-302',
+    factoryId: 'ent-park-1',
+    factoryName: '苏州零碳产业园',
+    workshopName: '储能站',
+    meterCode: 'PK-ES-004',
+    meterName: '2MWh 磷酸铁锂储能并网表',
+    medium: 'electricity',
+    voltageLevel: '380V',
+    powerKw: 0,
+    loadRate: 0,
+    powerFactor: 0.99,
+    todayKwh: 3840,
+    demand15mKw: 0,
+    demandLimitKw: 1000,
+    online: false,
+    updatedAt: '2026-12-29 21:08'
+  }
+]
+
+export const SEED_LIGHTING_CIRCUITS: LightingCircuit[] = [
+  {
+    id: 'lt-101',
+    factoryId: 'ent-fac-1',
+    factoryName: '苏州高新第一工厂',
+    zoneName: '冲压焊装车间 A 区',
+    circuitCode: 'LT-SZ-A01',
+    circuitName: 'A1 主生产线高棚灯回路',
+    lampCount: 64,
+    ratedKw: 19.2,
+    currentKw: 15.4,
+    brightness: 80,
+    mode: 'schedule',
+    scheduleRange: '07:30 - 22:00',
+    isOn: true,
+    online: true,
+    updatedAt: '2026-12-29 21:15'
+  },
+  {
+    id: 'lt-102',
+    factoryId: 'ent-fac-1',
+    factoryName: '苏州高新第一工厂',
+    zoneName: '冲压焊装车间 B 区',
+    circuitCode: 'LT-SZ-B02',
+    circuitName: 'B2 模具存放区照明回路',
+    lampCount: 48,
+    ratedKw: 14.4,
+    currentKw: 14.4,
+    brightness: 100,
+    mode: 'manual',
+    scheduleRange: '全天手动',
+    isOn: true,
+    online: true,
+    updatedAt: '2026-12-29 19:40'
+  },
+  {
+    id: 'lt-103',
+    factoryId: 'ent-fac-1',
+    factoryName: '苏州高新第一工厂',
+    zoneName: '精密涂装车间',
+    circuitCode: 'LT-SZ-C01',
+    circuitName: 'C1 洁净通道感应照明',
+    lampCount: 36,
+    ratedKw: 7.2,
+    currentKw: 2.9,
+    brightness: 40,
+    mode: 'sensor',
+    scheduleRange: '光感 + 人体联动',
+    isOn: true,
+    online: true,
+    updatedAt: '2026-12-29 21:18'
+  },
+  {
+    id: 'lt-104',
+    factoryId: 'ent-fac-1',
+    factoryName: '苏州高新第一工厂',
+    zoneName: '成品仓储物流区',
+    circuitCode: 'LT-SZ-W01',
+    circuitName: '立体库东侧通道回路',
+    lampCount: 42,
+    ratedKw: 10.5,
+    currentKw: 0,
+    brightness: 0,
+    mode: 'schedule',
+    scheduleRange: '08:00 - 20:30',
+    isOn: false,
+    online: true,
+    updatedAt: '2026-12-29 20:30'
+  },
+  {
+    id: 'lt-201',
+    factoryId: 'ent-fac-2',
+    factoryName: '无锡精密装备第二工厂',
+    zoneName: '精密机加车间',
+    circuitCode: 'LT-WX-M01',
+    circuitName: 'CNC 加工中心主照明',
+    lampCount: 72,
+    ratedKw: 21.6,
+    currentKw: 18.4,
+    brightness: 85,
+    mode: 'schedule',
+    scheduleRange: '07:00 - 22:30',
+    isOn: true,
+    online: true,
+    updatedAt: '2026-12-29 21:10'
+  },
+  {
+    id: 'lt-202',
+    factoryId: 'ent-fac-2',
+    factoryName: '无锡精密装备第二工厂',
+    zoneName: '热处理车间',
+    circuitCode: 'LT-WX-H02',
+    circuitName: '退火炉巡检走廊照明',
+    lampCount: 28,
+    ratedKw: 5.6,
+    currentKw: 3.4,
+    brightness: 60,
+    mode: 'sensor',
+    scheduleRange: '24h 雷达感应',
+    isOn: true,
+    online: true,
+    updatedAt: '2026-12-29 21:12'
+  },
+  {
+    id: 'lt-301',
+    factoryId: 'ent-park-1',
+    factoryName: '苏州零碳产业园',
+    zoneName: '园区公共道路',
+    circuitCode: 'LT-PK-R01',
+    circuitName: '主干道智慧路灯 1# 回路',
+    lampCount: 56,
+    ratedKw: 8.4,
+    currentKw: 5.9,
+    brightness: 70,
+    mode: 'schedule',
+    scheduleRange: '17:30 - 06:00',
+    isOn: true,
+    online: true,
+    updatedAt: '2026-12-29 21:00'
+  },
+  {
+    id: 'lt-302',
+    factoryId: 'ent-park-1',
+    factoryName: '苏州零碳产业园',
+    zoneName: '研发办公楼',
+    circuitCode: 'LT-PK-O03',
+    circuitName: '3F 公共办公区照明',
+    lampCount: 80,
+    ratedKw: 9.6,
+    currentKw: 0,
+    brightness: 0,
+    mode: 'schedule',
+    scheduleRange: '08:00 - 20:00',
+    isOn: false,
+    online: true,
+    updatedAt: '2026-12-29 20:00'
+  }
+]
+
+export const SEED_ENERGY_REPORTS: EnergyReportItem[] = [
+  {
+    id: 'rpt-001',
+    reportNo: 'EMS-RPT-202612-01',
+    title: '2026年12月集团综合能耗与电费核算月报',
+    type: '月报',
+    factoryId: 'ALL',
+    factoryName: '全集团（多厂区汇总）',
+    period: '2026-12',
+    totalTce: 4218.6,
+    totalCostYuan: 3489200,
+    generatedAt: '2026-12-29 20:00',
+    status: 'ready',
+    rows: [
+      { itemName: '苏州高新第一工厂', electricityKwh: 1894000, waterTon: 14200, gasNm3: 48600, tce: 1842.4, costYuan: 1528400 },
+      { itemName: '无锡精密装备第二工厂', electricityKwh: 1426000, waterTon: 10850, gasNm3: 62400, tce: 1495.8, costYuan: 1196500 },
+      { itemName: '苏州零碳产业园', electricityKwh: 882000, waterTon: 6400, gasNm3: 12000, tce: 880.4, costYuan: 764300 }
+    ]
+  },
+  {
+    id: 'rpt-002',
+    reportNo: 'EMS-RPT-202612-02',
+    title: '苏州高新第一工厂 12月分时电费与需量核对单',
+    type: '电费核对',
+    factoryId: 'ent-fac-1',
+    factoryName: '苏州高新第一工厂',
+    period: '2026-12',
+    totalTce: 1842.4,
+    totalCostYuan: 1528400,
+    generatedAt: '2026-12-29 18:30',
+    status: 'ready',
+    rows: [
+      { itemName: '冲压焊装车间', electricityKwh: 742000, waterTon: 3200, gasNm3: 8400, tce: 685.2, costYuan: 598400 },
+      { itemName: '精密涂装车间', electricityKwh: 568000, waterTon: 6100, gasNm3: 32200, tce: 624.5, costYuan: 472600 },
+      { itemName: '动力站房与辅助区', electricityKwh: 584000, waterTon: 4900, gasNm3: 8000, tce: 532.7, costYuan: 457400 }
+    ]
+  },
+  {
+    id: 'rpt-003',
+    reportNo: 'EMS-RPT-202612-03',
+    title: '2026-12-29 全厂区用能运行日报',
+    type: '日报',
+    factoryId: 'ALL',
+    factoryName: '全集团（多厂区汇总）',
+    period: '2026-12-29',
+    totalTce: 146.2,
+    totalCostYuan: 118450,
+    generatedAt: '2026-12-29 21:00',
+    status: 'ready',
+    rows: [
+      { itemName: '苏州高新第一工厂', electricityKwh: 68420, waterTon: 482, gasNm3: 1620, tce: 65.1, costYuan: 54120 },
+      { itemName: '无锡精密装备第二工厂', electricityKwh: 51280, waterTon: 365, gasNm3: 2140, tce: 53.8, costYuan: 42890 },
+      { itemName: '苏州零碳产业园', electricityKwh: 24600, waterTon: 210, gasNm3: 410, tce: 27.3, costYuan: 21440 }
+    ]
+  },
+  {
+    id: 'rpt-004',
+    reportNo: 'EMS-RPT-202612-04',
+    title: '无锡精密装备第二工厂 三级能源计量平衡表',
+    type: '能源平衡',
+    factoryId: 'ent-fac-2',
+    factoryName: '无锡精密装备第二工厂',
+    period: '2026-12',
+    totalTce: 1495.8,
+    totalCostYuan: 1196500,
+    generatedAt: '2026-12-28 16:45',
+    status: 'ready',
+    rows: [
+      { itemName: '一级总表进线', electricityKwh: 1426000, waterTon: 10850, gasNm3: 62400, tce: 1495.8, costYuan: 1196500 },
+      { itemName: '二级车间分表汇总', electricityKwh: 1394600, waterTon: 10520, gasNm3: 61100, tce: 1462.9, costYuan: 1170200 },
+      { itemName: '线损与未计量差额 (2.2%)', electricityKwh: 31400, waterTon: 330, gasNm3: 1300, tce: 32.9, costYuan: 26300 }
+    ]
+  },
+  {
+    id: 'rpt-005',
+    reportNo: 'EMS-RPT-2026Q4-05',
+    title: '2026年第四季度各厂区能耗定额考核表',
+    type: '定额考核',
+    factoryId: 'ALL',
+    factoryName: '全集团（多厂区汇总）',
+    period: '2026-Q4',
+    totalTce: 12480.0,
+    totalCostYuan: 10240000,
+    generatedAt: '2026-12-29 14:20',
+    status: 'ready',
+    rows: [
+      { itemName: '苏州高新第一工厂 (定额 5,600 tce)', electricityKwh: 5620000, waterTon: 41200, gasNm3: 142000, tce: 5410.0, costYuan: 4460000 },
+      { itemName: '无锡精密装备第二工厂 (定额 4,400 tce)', electricityKwh: 4310000, waterTon: 32100, gasNm3: 184000, tce: 4512.0, costYuan: 3620000 },
+      { itemName: '苏州零碳产业园 (定额 2,800 tce)', electricityKwh: 2590000, waterTon: 18900, gasNm3: 35000, tce: 2558.0, costYuan: 2160000 }
+    ]
+  }
+]

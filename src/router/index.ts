@@ -1,6 +1,7 @@
 import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import MainLayout from '@/layout/MainLayout.vue'
+import PortalLayout from '@/layout/PortalLayout.vue'
 import { useAuthStore } from '@/stores/auth'
 
 const routes: RouteRecordRaw[] = [
@@ -50,6 +51,77 @@ const routes: RouteRecordRaw[] = [
         name: 'RoleManage',
         component: () => import('@/views/system/role/index.vue'),
         meta: { title: '角色管理', parentTitle: '组织与权限', perm: 'sys:role:list' }
+      }
+    ]
+  },
+  {
+    path: '/portal',
+    component: PortalLayout,
+    redirect: '/portal/workspace',
+    children: [
+      {
+        path: 'workspace',
+        name: 'PortalWorkspace',
+        component: () => import('@/views/portal/workspace/index.vue'),
+        meta: { title: '首页工作台' }
+      },
+      {
+        path: 'cockpit',
+        name: 'PortalCockpit',
+        component: () => import('@/views/portal/cockpit/index.vue'),
+        meta: { title: '能源驾驶舱' }
+      },
+      {
+        path: 'monitor',
+        name: 'PortalMonitor',
+        component: () => import('@/views/portal/monitor/index.vue'),
+        meta: { title: '实时监控' }
+      },
+      {
+        path: 'analysis',
+        redirect: '/portal/analysis/statistics'
+      },
+      {
+        path: 'analysis/statistics',
+        name: 'PortalAnalysisStatistics',
+        component: () => import('@/views/portal/analysis/statistics.vue'),
+        meta: { title: '能耗统计', parentTitle: '能源分析', hideFactorySelector: true }
+      },
+      {
+        path: 'analysis/yoy',
+        name: 'PortalAnalysisYoy',
+        component: () => import('@/views/portal/analysis/yoy.vue'),
+        meta: { title: '能耗同比', parentTitle: '能源分析', hideFactorySelector: true }
+      },
+      {
+        path: 'analysis/mom',
+        name: 'PortalAnalysisMom',
+        component: () => import('@/views/portal/analysis/mom.vue'),
+        meta: { title: '能耗环比', parentTitle: '能源分析', hideFactorySelector: true }
+      },
+      {
+        path: 'analysis/benchmark',
+        name: 'PortalAnalysisBenchmark',
+        component: () => import('@/views/portal/analysis/benchmark.vue'),
+        meta: { title: '横向对比', parentTitle: '能源分析', hideFactorySelector: true }
+      },
+      {
+        path: 'analysis/flow',
+        name: 'PortalAnalysisFlow',
+        component: () => import('@/views/portal/analysis/flow.vue'),
+        meta: { title: '能源流向', parentTitle: '能源分析' }
+      },
+      {
+        path: 'lighting',
+        name: 'PortalLighting',
+        component: () => import('@/views/portal/lighting/index.vue'),
+        meta: { title: '照明控制' }
+      },
+      {
+        path: 'reports',
+        name: 'PortalReports',
+        component: () => import('@/views/portal/reports/index.vue'),
+        meta: { title: '报表中心' }
       }
     ]
   },

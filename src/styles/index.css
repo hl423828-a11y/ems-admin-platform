@@ -819,6 +819,50 @@ html.dark .ems-status-badge--default {
   padding-right: 24px !important;
 }
 
+/* 表格底部合计行（show-summary）深浅色适配与等宽数字 */
+.el-table .el-table__footer-wrapper td.el-table__cell {
+  background-color: var(--ems-surface-subtle) !important;
+  color: var(--ems-text-primary) !important;
+  font-weight: 500;
+  font-size: 13.5px;
+  height: 44px;
+  border-top: 1px solid var(--ems-border) !important;
+  border-bottom: none !important;
+  font-variant-numeric: tabular-nums;
+}
+
+.ems-datatable .el-table__footer-wrapper td.el-table__cell:first-child .cell {
+  padding-left: 18px !important;
+}
+
+/* 左侧业务树（区域/部门树）极简主题令牌适配 */
+.ems-tree.el-tree {
+  background-color: transparent;
+  color: var(--ems-text-regular);
+}
+
+.ems-tree .el-tree-node__content {
+  height: 34px;
+  border-radius: 6px;
+  margin-bottom: 2px;
+  transition: background-color 120ms ease, color 120ms ease;
+}
+
+.ems-tree .el-tree-node__content:hover {
+  background-color: var(--ems-surface-muted);
+  color: var(--ems-text-primary);
+}
+
+.ems-tree.el-tree--highlight-current .el-tree-node.is-current > .el-tree-node__content {
+  background-color: var(--ems-primary-soft) !important;
+  color: var(--ems-primary) !important;
+  font-weight: 500;
+}
+
+.ems-tree.el-tree--highlight-current .el-tree-node.is-current > .el-tree-node__content svg {
+  color: var(--ems-primary) !important;
+}
+
 /* 折叠标签 +N 紧凑徽标 */
 .ems-overflow-badge {
   display: inline-flex;
