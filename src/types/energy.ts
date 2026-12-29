@@ -293,7 +293,6 @@ export interface EnergyComparePoint {
   baseline: number
   diff: number
   rate: number // %
-  status: 'normal' | 'warning' | 'danger'
 }
 
 export interface EnergyCompareResult {

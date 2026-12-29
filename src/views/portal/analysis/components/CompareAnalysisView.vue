@@ -334,21 +334,11 @@
             </template>
           </el-table-column>
 
-          <el-table-column prop="rate" :label="isYoy ? '同比' : '环比'" align="right" width="102">
+          <el-table-column prop="rate" :label="isYoy ? '同比' : '环比'" align="right" width="110">
             <template #default="{ row }">
               <span class="tnum font-medium" :class="row.rate <= 0 ? 'text-[#059669]' : 'text-[#DC2626]'">
                 {{ row.rate > 0 ? '+' : '' }}{{ row.rate }}%
               </span>
-            </template>
-          </el-table-column>
-
-          <el-table-column prop="status" label="状态" width="110">
-            <template #default="{ row }">
-              <StatusBadge
-                :type="row.status === 'danger' ? 'danger' : row.status === 'warning' ? 'warning' : 'success'"
-                :text="getStatusText(row.status)"
-                dot
-              />
             </template>
           </el-table-column>
         </el-table>
@@ -374,7 +364,6 @@ import {
 import * as echarts from 'echarts'
 import { getEnergyMomApi, getEnergyYoyApi, getStatisticsTreeApi } from '@/api/energy'
 import { useAppStore } from '@/stores/app'
-import StatusBadge from '@/components/StatusBadge.vue'
 import type {
   EnergyComparePoint,
   EnergyCompareResult,
@@ -426,16 +415,9 @@ const pageTitle = computed(() => (isYoy.value ? '能耗同比' : '能耗环比')
 const baselineLabel = computed(() => (isYoy.value ? '去年同期' : '上期用量'))
 const pageTooltip = computed(() =>
   isYoy.value
-    ? '按所选区域/部门节点对比本期与去年同期用量：日对比 24 小时，月对比当月天数，年对比 12 个月（同比 ≥ +8% 标红提醒）'
-    : '按所选区域/部门节点对比本期与上一相邻周期用量波动：日对比昨日 24 小时，月对比上月逐日，年对比 12 个月（环比 ≥ +10% 标红预警）'
+    ? '按所选区域/部门节点对比本期与去年同期用量：日对比 24 小时，月对比当月天数，年对比 12 个月'
+    : '按所选区域/部门节点对比本期与上一相邻周期用量：日对比昨日 24 小时，月对比上月逐日，年对比 12 个月'
 )
-
-function getStatusText(status: EnergyComparePoint['status']) {
-  if (isYoy.value) {
-    return status === 'danger' ? '异常抬升' : status === 'warning' ? '偏高' : '正常'
-  }
-  return status === 'danger' ? '异动预警' : status === 'warning' ? '偏高' : '平稳'
-}
 
 function filterTreeNode(value: string, data: Record<string, unknown>) {
   if (!value) return true
@@ -639,12 +621,10 @@ function exportCsv() {
   if (!result.value) return
   const u = result.value.unit
   const rateCol = isYoy.value ? '同比(%)' : '环比(%)'
-  const headers = ['时段', `本期(${u})`, `${baselineLabel.value}(${u})`, '增减量', rateCol, '状态']
+  const headers = ['时段', `本期(${u})`, `${baselineLabel.value}(${u})`, '增减量', rateCol]
   const lines = [
     headers.join(','),
-    ...result.value.points.map((r) =>
-      [r.label, r.current, r.baseline, r.diff, r.rate, getStatusText(r.status)].join(',')
-    )
+    ...result.value.points.map((r) => [r.label, r.current, r.baseline, r.diff, r.rate].join(','))
   ]
   const blob = new Blob(['\uFEFF' + lines.join('\n')], { type: 'text/csv;charset=utf-8;' })
   const url = URL.createObjectURL(blob)

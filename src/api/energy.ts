@@ -1056,8 +1056,6 @@ function buildCompareSeries(params: {
 
   const weightSum = weights.reduce((a, b) => a + b, 0) || 1
   const seed = hashSeed(`${node.id}_${params.period}_${params.medium}_${params.kind}`)
-  const dangerThreshold = params.kind === 'yoy' ? 8 : 10
-  const warnThreshold = params.kind === 'yoy' ? 2 : 3
 
   const points = labels.map((label, idx) => {
     const current = Math.max(1, Math.round((periodBase * weights[idx]) / weightSum))
@@ -1068,13 +1066,7 @@ function buildCompareSeries(params: {
     const baseline = Math.max(1, Math.round(current / (1 + wave)))
     const diff = current - baseline
     const rate = baseline ? Number(((diff / baseline) * 100).toFixed(1)) : 0
-    const status =
-      rate >= dangerThreshold
-        ? ('danger' as const)
-        : rate > warnThreshold
-          ? ('warning' as const)
-          : ('normal' as const)
-    return { label, current, baseline, diff, rate, status }
+    return { label, current, baseline, diff, rate }
   })
 
   const currentTotal = points.reduce((s, p) => s + p.current, 0)
