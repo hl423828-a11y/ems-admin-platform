@@ -1,0 +1,1350 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>工厂 2.5D 智能照明控制演示平台</title>
+  <style>
+    :root {
+      --bg-deep: #050914;
+      --glass-bg: rgba(10, 18, 35, 0.78);
+      --glass-border: rgba(148, 163, 184, 0.16);
+      --text-primary: #f1f5f9;
+      --text-secondary: #94a3b8;
+      --text-muted: #64748b;
+      --accent: #38bdf8;
+      --success: #34d399;
+      --warning: #fbbf24;
+      --danger: #f87171;
+      --radius: 12px;
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: var(--bg-deep);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .tnum { font-variant-numeric: tabular-nums; }
+
+    /* 2.5D 交互视口 */
+    #viewport {
+      position: fixed;
+      inset: 0;
+      z-index: 1;
+      overflow: hidden;
+      cursor: grab;
+      background:
+        radial-gradient(circle at 50% 48%, rgba(16, 34, 66, 0.48) 0%, rgba(5, 9, 20, 0.98) 78%),
+        var(--bg-deep);
+    }
+
+    #viewport.grabbing { cursor: grabbing; }
+
+    #iso-stage {
+      position: absolute;
+      left: 0;
+      top: 0;
+      transform-origin: 0 0;
+      will-change: transform;
+    }
+
+    #iso-svg {
+      display: block;
+      width: 1280px;
+      height: 800px;
+      overflow: visible;
+    }
+
+    /* 动画 */
+    @keyframes pulse-ring {
+      0%   { transform: scale(0.9); opacity: 0.95; }
+      50%  { transform: scale(1.18); opacity: 0.4; }
+      100% { transform: scale(0.9); opacity: 0.95; }
+    }
+
+    .lamp-select-ring {
+      transform-box: fill-box;
+      transform-origin: center;
+      animation: pulse-ring 1.5s ease-in-out infinite;
+    }
+
+    @keyframes red-flash {
+      0%, 100% { opacity: 1; }
+      50%      { opacity: 0.2; }
+    }
+
+    .flash-red {
+      animation: red-flash 0.8s ease-in-out infinite;
+    }
+
+    /* 玻璃拟态 */
+    .glass-panel {
+      background: var(--glass-bg);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid var(--glass-border);
+      border-radius: var(--radius);
+      box-shadow: 0 12px 36px rgba(0, 0, 0, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+    }
+
+    /* 顶部栏 */
+    .top-bar {
+      position: fixed;
+      top: 14px;
+      left: 14px;
+      right: 14px;
+      height: 58px;
+      z-index: 10;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 18px;
+      gap: 14px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .brand-icon {
+      width: 34px;
+      height: 34px;
+      border-radius: 9px;
+      background: linear-gradient(135deg, rgba(56, 189, 248, 0.22), rgba(14, 165, 233, 0.08));
+      border: 1px solid rgba(56, 189, 248, 0.4);
+      display: grid;
+      place-items: center;
+      color: var(--accent);
+      flex-shrink: 0;
+    }
+
+    .brand-title {
+      font-size: 16px;
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .mode-badge {
+      font-size: 11px;
+      font-weight: 600;
+      padding: 3px 10px;
+      border-radius: 999px;
+      background: rgba(56, 189, 248, 0.16);
+      color: var(--accent);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      white-space: nowrap;
+    }
+
+    .top-metrics {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-shrink: 0;
+    }
+
+    .metric-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 12px;
+      border-radius: 8px;
+      background: rgba(15, 23, 42, 0.58);
+      border: 1px solid rgba(148, 163, 184, 0.12);
+    }
+
+    .metric-label { font-size: 12px; color: var(--text-secondary); }
+    .metric-value { font-size: 15px; font-weight: 600; }
+    .metric-unit { font-size: 11px; font-weight: 400; color: var(--text-muted); margin-left: 2px; }
+
+    /* 左侧主控面板 */
+    .left-panel {
+      position: fixed;
+      top: 86px;
+      left: 14px;
+      bottom: 14px;
+      width: 316px;
+      z-index: 10;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      overflow: hidden;
+    }
+
+    /* 模式 Tab */
+    .tab-bar {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 4px;
+      padding: 4px;
+      border-radius: 10px;
+      background: rgba(15, 23, 42, 0.72);
+      border: 1px solid rgba(148, 163, 184, 0.12);
+      flex-shrink: 0;
+    }
+
+    .tab-btn {
+      appearance: none;
+      border: none;
+      background: transparent;
+      color: var(--text-secondary);
+      font-size: 12px;
+      font-weight: 500;
+      padding: 7px 4px;
+      border-radius: 7px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    .tab-btn:hover { color: var(--text-primary); }
+    .tab-btn.active {
+      background: var(--accent);
+      color: #060b16;
+      font-weight: 600;
+      box-shadow: 0 2px 10px rgba(56, 189, 248, 0.35);
+    }
+
+    .tab-content {
+      flex: 1;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      padding-right: 2px;
+    }
+
+    .section-title {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 8px;
+    }
+
+    /* 快捷按钮行 */
+    .quick-actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .btn-ghost {
+      appearance: none;
+      border: 1px solid rgba(148, 163, 184, 0.2);
+      background: rgba(15, 23, 42, 0.6);
+      color: var(--text-primary);
+      font-size: 12px;
+      font-weight: 500;
+      padding: 7px 10px;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    .btn-ghost:hover {
+      border-color: var(--accent);
+      color: var(--accent);
+      background: rgba(56, 189, 248, 0.1);
+    }
+
+    .btn-primary {
+      appearance: none;
+      border: none;
+      background: var(--accent);
+      color: #060b16;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 8px 12px;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: opacity 0.2s ease;
+    }
+    .btn-primary:hover { opacity: 0.9; }
+
+    /* 区域控制卡片 */
+    .zone-card {
+      background: rgba(15, 23, 42, 0.52);
+      border: 1px solid rgba(148, 163, 184, 0.12);
+      border-radius: 10px;
+      padding: 10px 11px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .zone-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .zone-name { font-size: 13px; font-weight: 600; }
+    .zone-meta { font-size: 11px; color: var(--text-muted); margin-top: 2px; }
+
+    /* 场景卡片 */
+    .scene-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .scene-btn {
+      appearance: none;
+      border: 1px solid var(--glass-border);
+      background: rgba(15, 23, 42, 0.56);
+      color: var(--text-primary);
+      border-radius: 9px;
+      padding: 10px;
+      cursor: pointer;
+      text-align: left;
+      transition: all 0.2s ease;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .scene-btn:hover { border-color: rgba(148, 163, 184, 0.35); background: rgba(30, 41, 59, 0.72); }
+    .scene-btn.active { border-color: var(--accent); background: rgba(56, 189, 248, 0.15); box-shadow: 0 0 14px rgba(56, 189, 248, 0.18); }
+    .scene-btn.alarm.active { border-color: var(--danger); background: rgba(248, 113, 113, 0.16); }
+
+    .scene-btn-title { font-size: 13px; font-weight: 600; display: flex; align-items: center; gap: 6px; }
+    .scene-btn-desc { font-size: 11px; color: var(--text-secondary); line-height: 1.35; }
+    .dot { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; }
+
+    /* 定时策略列表 */
+    .schedule-item {
+      background: rgba(15, 23, 42, 0.52);
+      border: 1px solid rgba(148, 163, 184, 0.12);
+      border-radius: 10px;
+      padding: 10px 11px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .schedule-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .schedule-time {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--accent);
+    }
+
+    .schedule-meta {
+      font-size: 12px;
+      color: var(--text-primary);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .schedule-sub {
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    /* 开关 & 滑块 */
+    .switch { position: relative; width: 38px; height: 20px; flex-shrink: 0; cursor: pointer; }
+    .switch input { opacity: 0; width: 0; height: 0; }
+    .switch-slider {
+      position: absolute; inset: 0; background: rgba(71, 85, 105, 0.65);
+      border-radius: 999px; transition: 0.2s; border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+    .switch-slider::before {
+      content: ""; position: absolute; height: 14px; width: 14px; left: 2px; top: 2px;
+      background: #fff; border-radius: 50%; transition: 0.2s;
+    }
+    .switch input:checked + .switch-slider { background: var(--accent); }
+    .switch input:checked + .switch-slider::before { transform: translateX(18px); }
+
+    .slider-row { display: flex; align-items: center; gap: 9px; }
+    .slider-label { font-size: 11px; color: var(--text-secondary); width: 30px; flex-shrink: 0; }
+    .slider-val { font-size: 12px; width: 36px; text-align: right; flex-shrink: 0; }
+
+    input[type="range"] {
+      -webkit-appearance: none; appearance: none; width: 100%; height: 5px;
+      border-radius: 999px; background: rgba(51, 65, 85, 0.85); outline: none; cursor: pointer;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none; appearance: none; width: 14px; height: 14px; border-radius: 50%;
+      background: var(--accent); border: 2px solid #fff; box-shadow: 0 0 8px rgba(56, 189, 248, 0.6); cursor: pointer;
+    }
+
+    /* 右侧单灯面板 */
+    .right-panel {
+      position: fixed;
+      top: 86px;
+      right: 14px;
+      width: 288px;
+      z-index: 10;
+      padding: 15px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      max-height: calc(100vh - 100px);
+      overflow-y: auto;
+    }
+
+    .lamp-header-box {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: rgba(15, 23, 42, 0.62);
+      border: 1px solid rgba(56, 189, 248, 0.28);
+    }
+
+    .lamp-id { font-size: 16px; font-weight: 700; color: var(--accent); }
+    .lamp-zone-tag { font-size: 11px; color: var(--text-secondary); margin-top: 2px; }
+
+    .stat-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .stat-box {
+      padding: 9px 10px; border-radius: 8px;
+      background: rgba(15, 23, 42, 0.45); border: 1px solid rgba(148, 163, 184, 0.1);
+    }
+    .stat-box-label { font-size: 11px; color: var(--text-muted); }
+    .stat-box-val { font-size: 14px; font-weight: 600; margin-top: 3px; }
+
+    .color-btn-group { display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; }
+    .color-btn {
+      appearance: none; border: 1px solid var(--glass-border); background: rgba(15, 23, 42, 0.55);
+      color: var(--text-secondary); border-radius: 8px; padding: 8px 4px; font-size: 12px;
+      cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 5px;
+    }
+    .color-btn.active { border-color: var(--accent); background: rgba(56, 189, 248, 0.14); color: var(--text-primary); font-weight: 600; }
+    .color-swatch { width: 15px; height: 15px; border-radius: 50%; border: 1px solid rgba(255, 255, 255, 0.3); }
+
+    /* 底部悬浮栏 */
+    .bottom-bar {
+      position: fixed;
+      bottom: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 10;
+      padding: 6px 10px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      border-radius: 999px;
+    }
+
+    /* 弹窗 Modal */
+    .modal-mask {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      background: rgba(2, 6, 23, 0.72);
+      backdrop-filter: blur(6px);
+      display: none;
+      place-items: center;
+    }
+    .modal-mask.open { display: grid; }
+
+    .modal-card {
+      width: 360px;
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .form-field { display: flex; flex-direction: column; gap: 6px; }
+    .form-label { font-size: 12px; color: var(--text-secondary); }
+    .form-input, .form-select {
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      border-radius: 8px;
+      color: var(--text-primary);
+      padding: 8px 10px;
+      font-size: 13px;
+      outline: none;
+    }
+    .form-input:focus, .form-select:focus { border-color: var(--accent); }
+
+    ::-webkit-scrollbar { width: 5px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.22); border-radius: 999px; }
+
+    @media (max-width: 1100px) {
+      .left-panel { width: 280px; }
+      .right-panel { width: 258px; }
+      .mode-badge { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <!-- 2.5D 等轴测工厂视口 -->
+  <div id="viewport">
+    <div id="iso-stage">
+      <svg id="iso-svg" viewBox="0 0 1280 800" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <radialGradient id="iso-glow-cool" cx="50%" cy="50%" r="50%">
+            <stop offset="0%" stop-color="#e0f2fe" stop-opacity="0.88" />
+            <stop offset="38%" stop-color="#bae6fd" stop-opacity="0.38" />
+            <stop offset="100%" stop-color="#38bdf8" stop-opacity="0" />
+          </radialGradient>
+          <radialGradient id="iso-glow-warm" cx="50%" cy="50%" r="50%">
+            <stop offset="0%" stop-color="#fef3c7" stop-opacity="0.88" />
+            <stop offset="38%" stop-color="#fcd34d" stop-opacity="0.38" />
+            <stop offset="100%" stop-color="#f59e0b" stop-opacity="0" />
+          </radialGradient>
+          <radialGradient id="iso-glow-red" cx="50%" cy="50%" r="50%">
+            <stop offset="0%" stop-color="#fecaca" stop-opacity="0.92" />
+            <stop offset="40%" stop-color="#ef4444" stop-opacity="0.45" />
+            <stop offset="100%" stop-color="#dc2626" stop-opacity="0" />
+          </radialGradient>
+        </defs>
+
+        <!-- 由 JS 动态精确生成等轴测 2.5D 建筑、设备、地面光晕与悬浮灯具 -->
+        <g id="iso-base-layer"></g>
+        <g id="iso-glow-layer"></g>
+        <g id="iso-objects-layer"></g>
+        <g id="iso-walls-layer"></g>
+        <g id="iso-lamps-layer"></g>
+      </svg>
+    </div>
+  </div>
+
+  <!-- 顶部栏 -->
+  <header class="top-bar glass-panel">
+    <div class="brand">
+      <div class="brand-icon">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 2L2 7l10 5 10-5-10-5z"/>
+          <path d="M2 17l10 5 10-5"/>
+          <path d="M2 12l10 5 10-5"/>
+        </svg>
+      </div>
+      <div class="brand-title">工厂 2.5D 智能照明控制演示平台</div>
+      <span class="mode-badge" id="top-mode-badge">场景模式</span>
+    </div>
+
+    <div class="top-metrics">
+      <div class="metric-item">
+        <span class="metric-label">在线灯具</span>
+        <span class="metric-value tnum" id="metric-online" style="color: var(--success);">12 / 12<span class="metric-unit">盏</span></span>
+      </div>
+      <div class="metric-item">
+        <span class="metric-label">当前总功率</span>
+        <span class="metric-value tnum" id="metric-power" style="color: var(--accent);">1.80<span class="metric-unit">kW</span></span>
+      </div>
+      <div class="metric-item">
+        <span class="metric-label">模拟今日节电量</span>
+        <span class="metric-value tnum" id="metric-saved" style="color: var(--warning);">4.2<span class="metric-unit">kWh</span></span>
+      </div>
+    </div>
+  </header>
+
+  <!-- 左侧主控面板（3大模式 Tab） -->
+  <aside class="left-panel glass-panel">
+    <div class="tab-bar">
+      <button class="tab-btn" data-tab="manual">手动</button>
+      <button class="tab-btn active" data-tab="scene">场景</button>
+      <button class="tab-btn" data-tab="schedule">定时</button>
+    </div>
+
+    <!-- Tab 1: 手动模式 -->
+    <div class="tab-content" id="tab-manual" style="display: none;">
+      <div class="quick-actions">
+        <button class="btn-ghost" id="btn-all-on">一键全开</button>
+        <button class="btn-ghost" id="btn-all-off">一键全关</button>
+      </div>
+      <div id="zone-manual-list" style="display: flex; flex-direction: column; gap: 9px;"></div>
+    </div>
+
+    <!-- Tab 2: 场景模式 -->
+    <div class="tab-content" id="tab-scene">
+      <div class="section-title">
+        <span>一键场景联动</span>
+        <span id="scene-active-text" style="color: var(--accent); font-size: 11px;">日常生产</span>
+      </div>
+      <div class="scene-grid">
+        <button class="scene-btn active" data-scene="normal">
+          <span class="scene-btn-title"><span class="dot" style="background:#e2f1ff;"></span>日常生产</span>
+          <span class="scene-btn-desc">全开冷白 100%</span>
+        </button>
+        <button class="scene-btn" data-scene="eco">
+          <span class="scene-btn-title"><span class="dot" style="background:#ffd28a;"></span>节能值班</span>
+          <span class="scene-btn-desc">间隔低亮 30%</span>
+        </button>
+        <button class="scene-btn" data-scene="noon">
+          <span class="scene-btn-title"><span class="dot" style="background:#38bdf8;"></span>午休模式</span>
+          <span class="scene-btn-desc">办公区关闭<br/>车间半亮 50%</span>
+        </button>
+        <button class="scene-btn alarm" data-scene="alarm">
+          <span class="scene-btn-title"><span class="dot" style="background:#f87171;"></span>应急模式</span>
+          <span class="scene-btn-desc">应急红光闪烁</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Tab 3: 定时模式 -->
+    <div class="tab-content" id="tab-schedule" style="display: none;">
+      <div class="section-title" style="margin-bottom: 4px;">
+        <span>自动定时策略</span>
+        <button class="btn-primary" id="btn-open-schedule-modal" style="padding: 4px 10px; font-size: 11px;">+ 新增策略</button>
+      </div>
+      <div id="schedule-list" style="display: flex; flex-direction: column; gap: 8px;"></div>
+    </div>
+  </aside>
+
+  <!-- 右侧单灯详情面板 -->
+  <aside class="right-panel glass-panel">
+    <div class="section-title" style="margin-bottom: 0;">
+      <span>单灯精细控制</span>
+      <span style="font-size: 11px; color: var(--text-muted);">点击 2.5D 灯具切换</span>
+    </div>
+
+    <div class="lamp-header-box">
+      <div>
+        <div class="lamp-id tnum" id="detail-id">A1</div>
+        <div class="lamp-zone-tag" id="detail-zone">A区 - 装配线</div>
+      </div>
+      <label class="switch" title="单灯开关">
+        <input type="checkbox" id="detail-switch" checked />
+        <span class="switch-slider"></span>
+      </label>
+    </div>
+
+    <div class="stat-grid">
+      <div class="stat-box">
+        <div class="stat-box-label">运行状态</div>
+        <div class="stat-box-val" id="detail-status" style="color: var(--success);">运行中</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-box-label">实时 / 额定功率</div>
+        <div class="stat-box-val tnum" id="detail-power">150 / 150 W</div>
+      </div>
+    </div>
+
+    <div class="slider-row">
+      <span class="slider-label" style="width: 44px;">亮度</span>
+      <input type="range" id="detail-brightness" min="0" max="100" value="100" />
+      <span class="slider-val tnum" id="detail-brightness-val">100%</span>
+    </div>
+
+    <div>
+      <div class="section-title" style="margin-bottom: 7px;">
+        <span>色温切换</span>
+      </div>
+      <div class="color-btn-group" id="detail-color-group">
+        <button class="color-btn active" data-color="cool">
+          <span class="color-swatch" style="background: #e2f1ff;"></span>
+          <span>冷白光</span>
+        </button>
+        <button class="color-btn" data-color="warm">
+          <span class="color-swatch" style="background: #ffd28a;"></span>
+          <span>暖黄光</span>
+        </button>
+        <button class="color-btn" data-color="red">
+          <span class="color-swatch" style="background: #ff3b3b;"></span>
+          <span>应急红</span>
+        </button>
+      </div>
+    </div>
+
+    <button class="btn-ghost" id="btn-toggle-fault" style="border-color: rgba(248, 113, 113, 0.35); color: #fca5a5;">
+      模拟该灯故障 / 离线告警
+    </button>
+  </aside>
+
+  <!-- 底部视图控制 -->
+  <div class="bottom-bar glass-panel">
+    <button class="btn-ghost" id="btn-reset-view" style="border-radius: 999px; padding: 5px 14px;">重置视图</button>
+    <span class="tnum" id="zoom-badge" style="font-size: 12px; color: var(--text-secondary); padding: 0 6px;">100%</span>
+  </div>
+
+  <!-- 新增定时策略弹窗 -->
+  <div class="modal-mask" id="schedule-modal">
+    <div class="modal-card glass-panel">
+      <div class="section-title" style="margin-bottom: 0; font-size: 14px; color: var(--text-primary);">
+        <span>新增定时策略</span>
+        <button id="btn-close-modal" style="background:none;border:none;color:var(--text-secondary);cursor:pointer;font-size:16px;">✕</button>
+      </div>
+      <div class="form-field">
+        <label class="form-label">执行时间</label>
+        <input type="time" class="form-input" id="sch-time" value="20:00" />
+      </div>
+      <div class="form-field">
+        <label class="form-label">执行动作 / 模式</label>
+        <select class="form-select" id="sch-action">
+          <option value="normal">开启日常生产（全开冷白）</option>
+          <option value="eco">切换节能值班（间隔低亮）</option>
+          <option value="noon">切换午休模式（办公关闭/车间半亮）</option>
+          <option value="off">全部关闭（夜间休眠）</option>
+        </select>
+      </div>
+      <div class="form-field">
+        <label class="form-label">适用区域</label>
+        <select class="form-select" id="sch-zone">
+          <option value="ALL">全厂车间（A + B + C区）</option>
+          <option value="A">仅 A区 - 装配线</option>
+          <option value="B">仅 B区 - 仓储货架区</option>
+          <option value="C">仅 C区 - 办公/检测区</option>
+        </select>
+      </div>
+      <div style="display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px;">
+        <button class="btn-ghost" id="btn-cancel-modal">取消</button>
+        <button class="btn-primary" id="btn-save-schedule">保存策略</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const SVG_NS = 'http://www.w3.org/2000/svg';
+    const RATED_W = 150;
+
+    // ==================== 1. 等轴测投影函数 ====================
+    // 工厂逻辑坐标范围: x in [0, 540], y in [0, 320], z in [0, 140]
+    const ORIGIN_X = 640;
+    const ORIGIN_Y = 235;
+    const COS30 = 0.866;
+    const SIN30 = 0.48;
+
+    function iso(x, y, z = 0) {
+      const sx = ORIGIN_X + (x - y) * COS30;
+      const sy = ORIGIN_Y + (x + y) * SIN30 - z;
+      return [Number(sx.toFixed(1)), Number(sy.toFixed(1))];
+    }
+
+    function ptsStr(points) {
+      return points.map((p) => `${p[0]},${p[1]}`).join(' ');
+    }
+
+    function el(tag, attrs = {}) {
+      const node = document.createElementNS(SVG_NS, tag);
+      for (const [k, v] of Object.entries(attrs)) {
+        node.setAttribute(k, v);
+      }
+      return node;
+    }
+
+    // 绘制等轴测立体长方体（含地面投影 + 左/右/顶三面明暗）
+    function drawIsoBox(parent, x, y, w, d, h, colors, withShadow = true) {
+      const g = el('g');
+      if (withShadow) {
+        const sh = ptsStr([
+          iso(x + 6, y + 6, 0.5),
+          iso(x + w + 8, y + 6, 0.5),
+          iso(x + w + 8, y + d + 8, 0.5),
+          iso(x + 6, y + d + 8, 0.5)
+        ]);
+        g.appendChild(el('polygon', { points: sh, fill: 'rgba(2, 6, 23, 0.55)' }));
+      }
+      // 右侧面 (y = y + d)
+      const rightFace = ptsStr([
+        iso(x, y + d, 0), iso(x + w, y + d, 0),
+        iso(x + w, y + d, h), iso(x, y + d, h)
+      ]);
+      g.appendChild(el('polygon', { points: rightFace, fill: colors.right, stroke: colors.stroke, 'stroke-width': 0.8 }));
+
+      // 左侧面 (x = x + w)
+      const leftFace = ptsStr([
+        iso(x + w, y, 0), iso(x + w, y + d, 0),
+        iso(x + w, y + d, h), iso(x + w, y, h)
+      ]);
+      g.appendChild(el('polygon', { points: leftFace, fill: colors.left, stroke: colors.stroke, 'stroke-width': 0.8 }));
+
+      // 顶面 (z = h)
+      const topFace = ptsStr([
+        iso(x, y, h), iso(x + w, y, h),
+        iso(x + w, y + d, h), iso(x, y + d, h)
+      ]);
+      g.appendChild(el('polygon', { points: topFace, fill: colors.top, stroke: colors.stroke, 'stroke-width': 0.9 }));
+      parent.appendChild(g);
+    }
+
+    // ==================== 2. 构建 2.5D 等轴测工厂底图 ====================
+    function buildIsoFactory() {
+      const baseLayer = document.getElementById('iso-base-layer');
+      const objLayer = document.getElementById('iso-objects-layer');
+      const wallsLayer = document.getElementById('iso-walls-layer');
+
+      // 2.1 带厚度的工业地台 (540 x 320, 厚度 18)
+      const W = 540, D = 320, T = 18;
+      // 地台右厚度面
+      baseLayer.appendChild(el('polygon', {
+        points: ptsStr([iso(0, D, 0), iso(W, D, 0), iso(W, D, -T), iso(0, D, -T)]),
+        fill: '#0b1528', stroke: '#1e3a5f', 'stroke-width': 1
+      }));
+      // 地台左厚度面
+      baseLayer.appendChild(el('polygon', {
+        points: ptsStr([iso(W, 0, 0), iso(W, D, 0), iso(W, D, -T), iso(W, 0, -T)]),
+        fill: '#08101f', stroke: '#1e3a5f', 'stroke-width': 1
+      }));
+      // 地台表面
+      baseLayer.appendChild(el('polygon', {
+        points: ptsStr([iso(0, 0, 0), iso(W, 0, 0), iso(W, D, 0), iso(0, D, 0)]),
+        fill: '#0c162b', stroke: '#38bdf8', 'stroke-opacity': 0.55, 'stroke-width': 1.5
+      }));
+
+      // 地面网格线
+      for (let gx = 30; gx < W; gx += 30) {
+        const p1 = iso(gx, 0, 0.2), p2 = iso(gx, D, 0.2);
+        baseLayer.appendChild(el('line', {
+          x1: p1[0], y1: p1[1], x2: p2[0], y2: p2[1],
+          stroke: gx % 180 === 0 ? 'rgba(56, 189, 248, 0.25)' : 'rgba(56, 189, 248, 0.08)',
+          'stroke-width': gx % 180 === 0 ? 1.2 : 0.7
+        }));
+      }
+      for (let gy = 32; gy < D; gy += 32) {
+        const p1 = iso(0, gy, 0.2), p2 = iso(W, gy, 0.2);
+        baseLayer.appendChild(el('line', {
+          x1: p1[0], y1: p1[1], x2: p2[0], y2: p2[1],
+          stroke: 'rgba(56, 189, 248, 0.08)', 'stroke-width': 0.7
+        }));
+      }
+
+      // 三个分区地面高亮线框与文字
+      const zones = [
+        { x: 12,  w: 156, label: 'A区 · 装配线', color: '#38bdf8' },
+        { x: 192, w: 156, label: 'B区 · 仓储货架区', color: '#34d399' },
+        { x: 372, w: 156, label: 'C区 · 办公/检测区', color: '#a78bfa' }
+      ];
+      zones.forEach((z) => {
+        baseLayer.appendChild(el('polygon', {
+          points: ptsStr([iso(z.x, 14, 0.5), iso(z.x + z.w, 14, 0.5), iso(z.x + z.w, D - 14, 0.5), iso(z.x, D - 14, 0.5)]),
+          fill: 'none', stroke: z.color, 'stroke-opacity': 0.35, 'stroke-dasharray': '5 4', 'stroke-width': 1.2
+        }));
+        const lp = iso(z.x + z.w / 2, D - 24, 1);
+        const txt = el('text', {
+          x: lp[0], y: lp[1], fill: z.color, 'font-size': 11, 'font-weight': 600, 'text-anchor': 'middle', opacity: 0.9
+        });
+        txt.textContent = z.label;
+        baseLayer.appendChild(txt);
+      });
+
+      // 2.2 后方半透明低矮围墙（增加立体围合感又不遮挡内部）
+      const wallH = 38;
+      // 后左墙 (y = 0)
+      wallsLayer.appendChild(el('polygon', {
+        points: ptsStr([iso(0, 0, 0), iso(W, 0, 0), iso(W, 0, wallH), iso(0, 0, wallH)]),
+        fill: 'rgba(56, 189, 248, 0.08)', stroke: 'rgba(56, 189, 248, 0.35)', 'stroke-width': 1
+      }));
+      // 后右墙 (x = 0)
+      wallsLayer.appendChild(el('polygon', {
+        points: ptsStr([iso(0, 0, 0), iso(0, D, 0), iso(0, D, wallH), iso(0, 0, wallH)]),
+        fill: 'rgba(56, 189, 248, 0.06)', stroke: 'rgba(56, 189, 248, 0.35)', 'stroke-width': 1
+      }));
+
+      // 2.3 A区：两条立体装配流水线与工位方块
+      const machineColors = { top: '#334155', left: '#1e293b', right: '#273549', stroke: '#475569' };
+      const stationColors = { top: '#475569', left: '#263449', right: '#334155', stroke: '#64748b' };
+      drawIsoBox(objLayer, 36, 55, 34, 190, 18, machineColors);
+      drawIsoBox(objLayer, 110, 55, 34, 190, 18, machineColors);
+      [75, 145, 210].forEach((sy) => {
+        drawIsoBox(objLayer, 43, sy, 20, 22, 32, stationColors);
+        drawIsoBox(objLayer, 117, sy, 20, 22, 32, stationColors);
+      });
+
+      // 2.4 B区：3排立体仓储货架
+      const rackColors = { top: '#3b4e6b', left: '#1f2d42', right: '#2a3c56', stroke: '#64748b' };
+      [205, 256, 308].forEach((rx) => {
+        drawIsoBox(objLayer, rx, 50, 26, 195, 52, rackColors);
+      });
+
+      // 2.5 C区：检测台与办公工位
+      const labColors = { top: '#3e4766', left: '#232940', right: '#2f3754', stroke: '#8b5cf6' };
+      drawIsoBox(objLayer, 392, 55, 48, 72, 22, labColors);
+      drawIsoBox(objLayer, 462, 55, 48, 72, 22, labColors);
+      drawIsoBox(objLayer, 392, 168, 48, 55, 16, machineColors);
+      drawIsoBox(objLayer, 462, 168, 48, 55, 16, machineColors);
+    }
+
+    // ==================== 3. 灯具状态与 2.5D 灯光渲染 ====================
+    const COLOR_MAP = {
+      cool: { label: '冷白光', fill: '#e0f2fe', stroke: '#38bdf8', grad: 'url(#iso-glow-cool)' },
+      warm: { label: '暖黄光', fill: '#fef3c7', stroke: '#fbbf24', grad: 'url(#iso-glow-warm)' },
+      red:  { label: '应急红', fill: '#fecaca', stroke: '#ef4444', grad: 'url(#iso-glow-red)' }
+    };
+
+    const ZONES = [
+      { id: 'A', name: 'A区 - 装配线' },
+      { id: 'B', name: 'B区 - 仓储货架区' },
+      { id: 'C', name: 'C区 - 办公/检测区' }
+    ];
+
+    const lamps = [
+      // A区 A1~A4
+      { id: 'A1', zoneId: 'A', x: 53,  y: 95,  on: true, brightness: 100, color: 'cool', fault: false },
+      { id: 'A2', zoneId: 'A', x: 127, y: 95,  on: true, brightness: 100, color: 'cool', fault: false },
+      { id: 'A3', zoneId: 'A', x: 53,  y: 205, on: true, brightness: 100, color: 'cool', fault: false },
+      { id: 'A4', zoneId: 'A', x: 127, y: 205, on: true, brightness: 100, color: 'cool', fault: false },
+      // B区 B1~B4
+      { id: 'B1', zoneId: 'B', x: 230, y: 95,  on: true, brightness: 100, color: 'cool', fault: false },
+      { id: 'B2', zoneId: 'B', x: 310, y: 95,  on: true, brightness: 100, color: 'cool', fault: false },
+      { id: 'B3', zoneId: 'B', x: 230, y: 205, on: true, brightness: 100, color: 'cool', fault: false },
+      { id: 'B4', zoneId: 'B', x: 310, y: 205, on: true, brightness: 100, color: 'cool', fault: false },
+      // C区 C1~C4
+      { id: 'C1', zoneId: 'C', x: 416, y: 95,  on: true, brightness: 100, color: 'cool', fault: false },
+      { id: 'C2', zoneId: 'C', x: 486, y: 95,  on: true, brightness: 100, color: 'cool', fault: false },
+      { id: 'C3', zoneId: 'C', x: 416, y: 205, on: true, brightness: 100, color: 'cool', fault: false },
+      { id: 'C4', zoneId: 'C', x: 486, y: 205, on: true, brightness: 100, color: 'cool', fault: false }
+    ];
+
+    let selectedLampId = 'A1';
+    let currentTab = 'scene'; // 'manual' | 'scene' | 'schedule'
+    let activeScene = 'normal';
+
+    const schedules = [
+      { id: 1, time: '08:00', action: 'normal', actionLabel: '开启日常生产', zone: 'ALL', zoneLabel: '全厂车间', enabled: true },
+      { id: 2, time: '12:00', action: 'noon',   actionLabel: '切换午休模式', zone: 'ALL', zoneLabel: '全厂车间', enabled: true },
+      { id: 3, time: '18:30', action: 'eco',    actionLabel: '切换节能值班', zone: 'ALL', zoneLabel: '全厂车间', enabled: true },
+      { id: 4, time: '22:00', action: 'off',    actionLabel: '全场关闭休眠', zone: 'ALL', zoneLabel: '全厂车间', enabled: false }
+    ];
+
+    function getLampPowerW(lamp) {
+      if (lamp.fault || !lamp.on || lamp.brightness <= 0) return 0;
+      return Math.round(RATED_W * (lamp.brightness / 100));
+    }
+
+    function renderIsoLamps() {
+      const glowLayer = document.getElementById('iso-glow-layer');
+      const lampsLayer = document.getElementById('iso-lamps-layer');
+      glowLayer.innerHTML = '';
+      lampsLayer.innerHTML = '';
+
+      const LAMP_Z = 108;
+
+      lamps.forEach((lamp) => {
+        const groundPt = iso(lamp.x, lamp.y, 1);
+        const airPt = iso(lamp.x, lamp.y, LAMP_Z);
+        const isLit = !lamp.fault && lamp.on && lamp.brightness > 0;
+        const isRed = lamp.fault || (isLit && lamp.color === 'red');
+        const cCfg = lamp.fault ? COLOR_MAP.red : COLOR_MAP[lamp.color];
+        const isSelected = lamp.id === selectedLampId;
+
+        // 1. 地面等轴测椭圆形光晕（仅开灯且非离线故障时投射）
+        if (isLit) {
+          const ratio = lamp.brightness / 100;
+          const rx = 46 + 76 * ratio;
+          const ry = rx * 0.56;
+          const glow = el('ellipse', {
+            cx: groundPt[0], cy: groundPt[1],
+            rx: rx.toFixed(1), ry: ry.toFixed(1),
+            fill: cCfg.grad,
+            opacity: (0.28 + 0.72 * ratio).toFixed(2)
+          });
+          if (activeScene === 'alarm' && lamp.color === 'red') glow.classList.add('flash-red');
+          glowLayer.appendChild(glow);
+        }
+
+        // 2. 地面锚点与悬浮吊线（增强 2.5D 立体空间感）
+        lampsLayer.appendChild(el('ellipse', {
+          cx: groundPt[0], cy: groundPt[1], rx: 4.5, ry: 2.6,
+          fill: isLit ? cCfg.stroke : '#334155', opacity: 0.65
+        }));
+        lampsLayer.appendChild(el('line', {
+          x1: groundPt[0], y1: groundPt[1], x2: airPt[0], y2: airPt[1] + 10,
+          stroke: isSelected ? '#38bdf8' : 'rgba(148, 163, 184, 0.25)',
+          'stroke-width': isSelected ? 1.4 : 1,
+          'stroke-dasharray': '3 3'
+        }));
+
+        // 3. 悬浮灯具图标组
+        const g = el('g', { style: 'cursor: pointer;' });
+
+        if (isSelected) {
+          const ring = el('circle', {
+            cx: airPt[0], cy: airPt[1], r: 20,
+            fill: 'none', stroke: '#38bdf8', 'stroke-width': 2, 'stroke-dasharray': '4 3',
+            class: 'lamp-select-ring'
+          });
+          g.appendChild(ring);
+        }
+
+        // 灯具外环
+        const outer = el('circle', {
+          cx: airPt[0], cy: airPt[1], r: 12,
+          fill: isLit || lamp.fault ? '#0f172a' : '#111827',
+          stroke: lamp.fault ? '#ef4444' : (isLit ? cCfg.stroke : '#475569'),
+          'stroke-width': isSelected ? 2.4 : 1.6
+        });
+        if (isRed) outer.classList.add('flash-red');
+        g.appendChild(outer);
+
+        // 灯芯
+        const core = el('circle', {
+          cx: airPt[0], cy: airPt[1], r: 5.8,
+          fill: lamp.fault ? '#ef4444' : (isLit ? cCfg.fill : '#334155')
+        });
+        if (isRed) core.classList.add('flash-red');
+        g.appendChild(core);
+
+        // 编号
+        const txt = el('text', {
+          x: airPt[0], y: airPt[1] - 17,
+          'text-anchor': 'middle', 'font-size': 11,
+          'font-weight': isSelected ? 700 : 600,
+          fill: lamp.fault ? '#f87171' : (isSelected ? '#38bdf8' : (isLit ? '#f1f5f9' : '#64748b'))
+        });
+        txt.textContent = lamp.fault ? `${lamp.id} (!)` : lamp.id;
+        g.appendChild(txt);
+
+        g.addEventListener('click', (e) => {
+          e.stopPropagation();
+          selectedLampId = lamp.id;
+          syncAll();
+        });
+
+        lampsLayer.appendChild(g);
+      });
+    }
+
+    // ==================== 4. 2.5D 平移缩放视口 ====================
+    const viewport = document.getElementById('viewport');
+    const stage = document.getElementById('iso-stage');
+    const zoomBadge = document.getElementById('zoom-badge');
+    const viewState = { scale: 1, tx: 0, ty: 0 };
+
+    function applyTransform() {
+      stage.style.transform = `translate(${viewState.tx}px, ${viewState.ty}px) scale(${viewState.scale})`;
+      zoomBadge.textContent = `${Math.round(viewState.scale * 100)}%`;
+    }
+
+    function resetView() {
+      const vw = window.innerWidth, vh = window.innerHeight;
+      const fitScale = Math.min((vw - 620) / 1080, (vh - 150) / 680, 1.05);
+      viewState.scale = Math.max(0.45, Number(fitScale.toFixed(2)));
+      viewState.tx = (vw - 1280 * viewState.scale) / 2 + 10;
+      viewState.ty = (vh - 800 * viewState.scale) / 2 + 10;
+      applyTransform();
+    }
+
+    let panning = false, panStart = { x: 0, y: 0 };
+    viewport.addEventListener('pointerdown', (e) => {
+      if (e.target.closest('g[style*="cursor: pointer"]')) return;
+      panning = true;
+      viewport.classList.add('grabbing');
+      panStart = { x: e.clientX - viewState.tx, y: e.clientY - viewState.ty };
+    });
+    window.addEventListener('pointermove', (e) => {
+      if (!panning) return;
+      viewState.tx = e.clientX - panStart.x;
+      viewState.ty = e.clientY - panStart.y;
+      applyTransform();
+    });
+    window.addEventListener('pointerup', () => {
+      panning = false;
+      viewport.classList.remove('grabbing');
+    });
+    viewport.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      const next = Math.min(2.4, Math.max(0.4, viewState.scale * (e.deltaY < 0 ? 1.1 : 0.9)));
+      const r = next / viewState.scale;
+      viewState.tx = e.clientX - (e.clientX - viewState.tx) * r;
+      viewState.ty = e.clientY - (e.clientY - viewState.ty) * r;
+      viewState.scale = next;
+      applyTransform();
+    }, { passive: false });
+
+    document.getElementById('btn-reset-view').addEventListener('click', resetView);
+    window.addEventListener('resize', resetView);
+
+    // ==================== 5. 业务动作与 UI 联动 ====================
+    function applyAction(action, zoneScope = 'ALL', sourceTab = 'scene') {
+      currentTab = sourceTab;
+      const targets = zoneScope === 'ALL' ? lamps : lamps.filter((l) => l.zoneId === zoneScope);
+
+      if (action === 'normal') {
+        activeScene = 'normal';
+        targets.forEach((l) => { l.on = true; l.brightness = 100; l.color = 'cool'; });
+      } else if (action === 'eco') {
+        activeScene = 'eco';
+        targets.forEach((l, i) => {
+          const keep = i % 2 === 0;
+          l.on = keep;
+          l.brightness = keep ? 30 : 0;
+          l.color = 'warm';
+        });
+      } else if (action === 'noon') {
+        activeScene = 'noon';
+        targets.forEach((l) => {
+          if (l.zoneId === 'C') {
+            l.on = false; l.brightness = 0;
+          } else {
+            l.on = true; l.brightness = 50; l.color = 'cool';
+          }
+        });
+      } else if (action === 'alarm') {
+        activeScene = 'alarm';
+        targets.forEach((l) => { l.on = true; l.brightness = 100; l.color = 'red'; });
+      } else if (action === 'off') {
+        activeScene = 'custom';
+        targets.forEach((l) => { l.on = false; l.brightness = 0; });
+      }
+      syncAll();
+    }
+
+    function buildManualZones() {
+      const container = document.getElementById('zone-manual-list');
+      container.innerHTML = '';
+      ZONES.forEach((z) => {
+        const card = document.createElement('div');
+        card.className = 'zone-card';
+        card.innerHTML = `
+          <div class="zone-header">
+            <div>
+              <div class="zone-name">${z.name}</div>
+              <div class="zone-meta tnum" id="zm-meta-${z.id}">4/4 盏 · 600 W</div>
+            </div>
+            <label class="switch">
+              <input type="checkbox" id="zm-sw-${z.id}" checked />
+              <span class="switch-slider"></span>
+            </label>
+          </div>
+          <div class="slider-row">
+            <span class="slider-label">亮度</span>
+            <input type="range" id="zm-range-${z.id}" min="0" max="100" value="100" />
+            <span class="slider-val tnum" id="zm-val-${z.id}">100%</span>
+          </div>
+        `;
+        container.appendChild(card);
+
+        card.querySelector(`#zm-sw-${z.id}`).addEventListener('change', (e) => {
+          currentTab = 'manual';
+          activeScene = 'custom';
+          lamps.filter((l) => l.zoneId === z.id).forEach((l) => {
+            l.on = e.target.checked;
+            if (l.on && l.brightness === 0) l.brightness = 100;
+          });
+          syncAll();
+        });
+
+        card.querySelector(`#zm-range-${z.id}`).addEventListener('input', (e) => {
+          const val = Number(e.target.value);
+          currentTab = 'manual';
+          activeScene = 'custom';
+          lamps.filter((l) => l.zoneId === z.id).forEach((l) => {
+            l.brightness = val;
+            l.on = val > 0;
+          });
+          syncAll();
+        });
+      });
+    }
+
+    function renderScheduleList() {
+      const listEl = document.getElementById('schedule-list');
+      listEl.innerHTML = '';
+      schedules.forEach((item) => {
+        const div = document.createElement('div');
+        div.className = 'schedule-item';
+        div.innerHTML = `
+          <div class="schedule-top">
+            <span class="schedule-time tnum">${item.time}</span>
+            <div style="display:flex;align-items:center;gap:8px;">
+              <button class="btn-ghost" style="padding:2px 8px;font-size:11px;" data-run="${item.id}">试运行</button>
+              <label class="switch">
+                <input type="checkbox" ${item.enabled ? 'checked' : ''} data-toggle="${item.id}" />
+                <span class="switch-slider"></span>
+              </label>
+            </div>
+          </div>
+          <div class="schedule-meta">
+            <span>${item.actionLabel}</span>
+            <span class="schedule-sub">${item.zoneLabel}</span>
+          </div>
+        `;
+        listEl.appendChild(div);
+
+        div.querySelector(`[data-toggle="${item.id}"]`).addEventListener('change', (e) => {
+          item.enabled = e.target.checked;
+        });
+        div.querySelector(`[data-run="${item.id}"]`).addEventListener('click', () => {
+          applyAction(item.action, item.zone, 'schedule');
+        });
+      });
+    }
+
+    function syncAll() {
+      renderIsoLamps();
+
+      // 顶部统计
+      const onlineCount = lamps.filter((l) => !l.fault && l.on && l.brightness > 0).length;
+      const totalW = lamps.reduce((s, l) => s + getLampPowerW(l), 0);
+      const maxW = RATED_W * lamps.length;
+      const simulatedSavedKwh = Math.max(0.8, ((maxW - totalW) / 1000) * 6 + 1.2);
+
+      const modeTextMap = { manual: '手动模式', scene: '场景模式', schedule: '定时模式' };
+      document.getElementById('top-mode-badge').textContent = modeTextMap[currentTab];
+      document.getElementById('metric-online').innerHTML =
+        `${onlineCount} / ${lamps.length}<span class="metric-unit">盏</span>`;
+      document.getElementById('metric-power').innerHTML =
+        `${(totalW / 1000).toFixed(2)}<span class="metric-unit">kW</span>`;
+      document.getElementById('metric-saved').innerHTML =
+        `${simulatedSavedKwh.toFixed(1)}<span class="metric-unit">kWh</span>`;
+
+      // Tab 同步
+      document.querySelectorAll('.tab-btn').forEach((b) => b.classList.toggle('active', b.dataset.tab === currentTab));
+      document.getElementById('tab-manual').style.display = currentTab === 'manual' ? 'flex' : 'none';
+      document.getElementById('tab-scene').style.display = currentTab === 'scene' ? 'flex' : 'none';
+      document.getElementById('tab-schedule').style.display = currentTab === 'schedule' ? 'flex' : 'none';
+
+      // 场景按钮同步
+      const sNames = { normal: '日常生产', eco: '节能值班', noon: '午休模式', alarm: '应急模式', custom: '自定义' };
+      document.getElementById('scene-active-text').textContent = sNames[activeScene] || '自定义';
+      document.querySelectorAll('.scene-btn').forEach((b) => b.classList.toggle('active', b.dataset.scene === activeScene));
+
+      // 手动区域同步
+      ZONES.forEach((z) => {
+        const zl = lamps.filter((l) => l.zoneId === z.id);
+        const lit = zl.filter((l) => !l.fault && l.on && l.brightness > 0);
+        const zp = zl.reduce((s, l) => s + getLampPowerW(l), 0);
+        const avg = lit.length ? Math.round(lit.reduce((s, l) => s + l.brightness, 0) / lit.length) : 0;
+
+        document.getElementById(`zm-meta-${z.id}`).textContent = `${lit.length}/${zl.length} 盏 · ${zp} W`;
+        document.getElementById(`zm-sw-${z.id}`).checked = lit.length > 0;
+        document.getElementById(`zm-range-${z.id}`).value = avg;
+        document.getElementById(`zm-val-${z.id}`).textContent = `${avg}%`;
+      });
+
+      // 右侧单灯详情同步
+      const lamp = lamps.find((l) => l.id === selectedLampId) || lamps[0];
+      const zObj = ZONES.find((z) => z.id === lamp.zoneId);
+      const isLit = !lamp.fault && lamp.on && lamp.brightness > 0;
+      const pw = getLampPowerW(lamp);
+
+      document.getElementById('detail-id').textContent = lamp.id;
+      document.getElementById('detail-zone').textContent = zObj.name;
+      document.getElementById('detail-switch').checked = isLit;
+      document.getElementById('detail-power').textContent = `${pw} / ${RATED_W} W`;
+      document.getElementById('detail-brightness').value = isLit ? lamp.brightness : 0;
+      document.getElementById('detail-brightness-val').textContent = `${isLit ? lamp.brightness : 0}%`;
+
+      const statusEl = document.getElementById('detail-status');
+      if (lamp.fault) {
+        statusEl.textContent = '故障离线';
+        statusEl.style.color = 'var(--danger)';
+      } else if (isLit) {
+        statusEl.textContent = lamp.color === 'red' ? '应急警示' : '运行中';
+        statusEl.style.color = lamp.color === 'red' ? 'var(--danger)' : 'var(--success)';
+      } else {
+        statusEl.textContent = '已关闭';
+        statusEl.style.color = 'var(--text-muted)';
+      }
+
+      document.querySelectorAll('#detail-color-group .color-btn').forEach((b) => {
+        b.classList.toggle('active', b.dataset.color === lamp.color);
+      });
+
+      document.getElementById('btn-toggle-fault').textContent =
+        lamp.fault ? '恢复该灯正常状态' : '模拟该灯故障 / 离线告警';
+    }
+
+    // Tab 切换
+    document.querySelectorAll('.tab-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        currentTab = btn.dataset.tab;
+        syncAll();
+      });
+    });
+
+    // 手动一键全开/全关
+    document.getElementById('btn-all-on').addEventListener('click', () => applyAction('normal', 'ALL', 'manual'));
+    document.getElementById('btn-all-off').addEventListener('click', () => applyAction('off', 'ALL', 'manual'));
+
+    // 场景卡片点击
+    document.querySelectorAll('.scene-btn').forEach((btn) => {
+      btn.addEventListener('click', () => applyAction(btn.dataset.scene, 'ALL', 'scene'));
+    });
+
+    // 右侧单灯事件
+    document.getElementById('detail-switch').addEventListener('change', (e) => {
+      const lamp = lamps.find((l) => l.id === selectedLampId);
+      if (!lamp) return;
+      lamp.fault = false;
+      lamp.on = e.target.checked;
+      if (lamp.on && lamp.brightness === 0) lamp.brightness = 100;
+      currentTab = 'manual';
+      activeScene = 'custom';
+      syncAll();
+    });
+
+    document.getElementById('detail-brightness').addEventListener('input', (e) => {
+      const lamp = lamps.find((l) => l.id === selectedLampId);
+      if (!lamp) return;
+      lamp.fault = false;
+      const val = Number(e.target.value);
+      lamp.brightness = val;
+      lamp.on = val > 0;
+      currentTab = 'manual';
+      activeScene = 'custom';
+      syncAll();
+    });
+
+    document.querySelectorAll('#detail-color-group .color-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const lamp = lamps.find((l) => l.id === selectedLampId);
+        if (!lamp) return;
+        lamp.fault = false;
+        lamp.color = btn.dataset.color;
+        if (!lamp.on) { lamp.on = true; if (lamp.brightness === 0) lamp.brightness = 80; }
+        currentTab = 'manual';
+        activeScene = 'custom';
+        syncAll();
+      });
+    });
+
+    document.getElementById('btn-toggle-fault').addEventListener('click', () => {
+      const lamp = lamps.find((l) => l.id === selectedLampId);
+      if (!lamp) return;
+      lamp.fault = !lamp.fault;
+      syncAll();
+    });
+
+    // 新增定时策略弹窗
+    const modal = document.getElementById('schedule-modal');
+    document.getElementById('btn-open-schedule-modal').addEventListener('click', () => modal.classList.add('open'));
+    document.getElementById('btn-close-modal').addEventListener('click', () => modal.classList.remove('open'));
+    document.getElementById('btn-cancel-modal').addEventListener('click', () => modal.classList.remove('open'));
+    document.getElementById('btn-save-schedule').addEventListener('click', () => {
+      const time = document.getElementById('sch-time').value || '20:00';
+      const actionSel = document.getElementById('sch-action');
+      const zoneSel = document.getElementById('sch-zone');
+      schedules.push({
+        id: Date.now(),
+        time,
+        action: actionSel.value,
+        actionLabel: actionSel.options[actionSel.selectedIndex].text.split('（')[0],
+        zone: zoneSel.value,
+        zoneLabel: zoneSel.value === 'ALL' ? '全厂车间' : `${zoneSel.value}区`,
+        enabled: true
+      });
+      schedules.sort((a, b) => a.time.localeCompare(b.time));
+      renderScheduleList();
+      modal.classList.remove('open');
+    });
+
+    // 初始化启动
+    buildIsoFactory();
+    buildManualZones();
+    renderScheduleList();
+    resetView();
+    syncAll();
+  </script>
+</body>
+</html>

@@ -42,7 +42,7 @@
             v-model="query.keyword"
             placeholder="搜索角色名称或编码"
             clearable
-            class="!w-56"
+            class="!w-64"
             @keyup.enter="fetchData"
             @clear="fetchData"
           >

@@ -83,65 +83,46 @@
       </div>
     </section>
 
-    <!-- 4 张能源平衡核心指标卡 -->
-    <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3.5">
-      <div class="rounded-[8px] border border-[var(--ems-border)] bg-[var(--ems-surface)] px-4 py-3.5 min-w-0">
-        <div class="text-[12px] font-medium text-[var(--ems-text-secondary)]">一级总输入</div>
-        <div class="mt-1.5 flex items-baseline gap-1 whitespace-nowrap">
-          <span class="text-[22px] font-semibold tracking-tight text-[var(--ems-text-primary)] tnum">
-            {{ (result?.totalInput ?? 0).toLocaleString() }}
-          </span>
-          <span class="text-[12px] text-[var(--ems-text-muted)]">{{ result?.unit }}</span>
-        </div>
-        <div class="mt-1.5 text-[12px] text-[var(--ems-text-muted)]">
-          {{ portalStore.selectedFactoryId === 'ALL' ? '全集团汇总' : currentFactoryName }}
-        </div>
-      </div>
-
-      <div class="rounded-[8px] border border-[var(--ems-border)] bg-[var(--ems-surface)] px-4 py-3.5 min-w-0">
-        <div class="text-[12px] font-medium text-[var(--ems-text-secondary)]">有效分配计量</div>
-        <div class="mt-1.5 flex items-baseline gap-1 whitespace-nowrap">
-          <span class="text-[22px] font-semibold tracking-tight text-[var(--ems-text-primary)] tnum">
-            {{ (result?.effectiveUsage ?? 0).toLocaleString() }}
-          </span>
-          <span class="text-[12px] text-[var(--ems-text-muted)]">{{ result?.unit }}</span>
-        </div>
-        <div class="mt-1.5 text-[12px] text-[var(--ems-text-muted)] tnum">
-          计量覆盖率 {{ (100 - (result?.overallLossRate ?? 0)).toFixed(2) }}%
-        </div>
-      </div>
-
-      <div class="rounded-[8px] border border-[var(--ems-border)] bg-[var(--ems-surface)] px-4 py-3.5 min-w-0">
-        <div class="text-[12px] font-medium text-[var(--ems-text-secondary)]">未计量差额</div>
-        <div class="mt-1.5 flex items-baseline gap-1 whitespace-nowrap">
-          <span class="text-[22px] font-semibold tracking-tight text-[#D97706] tnum">
-            {{ (result?.totalLoss ?? 0).toLocaleString() }}
-          </span>
-          <span class="text-[12px] text-[var(--ems-text-muted)]">{{ result?.unit }}</span>
-        </div>
-        <div class="mt-1.5 text-[12px] text-[var(--ems-text-muted)]">一级总表与二级分表差值</div>
-      </div>
-
-      <div class="rounded-[8px] border border-[var(--ems-border)] bg-[var(--ems-surface)] px-4 py-3.5 min-w-0">
-        <div class="text-[12px] font-medium text-[var(--ems-text-secondary)]">综合损耗率</div>
-        <div class="mt-1.5 flex items-baseline gap-1 whitespace-nowrap">
-          <span class="text-[22px] font-semibold tracking-tight text-[var(--ems-text-primary)] tnum">
-            {{ (result?.overallLossRate ?? 0).toFixed(2) }}
-          </span>
-          <span class="text-[12px] text-[var(--ems-text-muted)]">%</span>
-        </div>
-        <div class="mt-1.5 text-[12px] text-[var(--ems-text-muted)]">
-          未计量差额占总输入比例
-        </div>
-      </div>
-    </div>
-
-    <!-- 中部：按区域物理计量三级流向桑基图 -->
+    <!-- 区域能源流向桑基图 -->
     <section class="rounded-[8px] border border-[var(--ems-border)] bg-[var(--ems-surface)] p-5">
-      <div class="flex items-center justify-between gap-2 mb-3.5">
-        <div class="flex items-center gap-2">
-          <h2 class="text-[15px] font-medium text-[var(--ems-text-primary)]">区域能源流向</h2>
-          <span class="text-[12px] text-[var(--ems-text-muted)] tnum">{{ result?.unit }}</span>
+      <div class="flex flex-wrap items-center justify-between gap-3 mb-3.5">
+        <div class="flex flex-wrap items-center gap-x-4 gap-y-1">
+          <div class="flex items-center gap-2">
+            <h2 class="text-[15px] font-medium text-[var(--ems-text-primary)]">区域能源流向</h2>
+            <span class="text-[12px] text-[var(--ems-text-muted)] tnum">{{ result?.unit }}</span>
+          </div>
+          <div
+            v-if="result && result.nodes.length"
+            class="flex flex-wrap items-center gap-3 text-[12px] text-[var(--ems-text-secondary)] tnum"
+          >
+            <span>
+              总输入
+              <strong class="font-medium text-[var(--ems-text-primary)] ml-1">{{
+                (result.totalInput ?? 0).toLocaleString()
+              }}</strong>
+            </span>
+            <span class="text-[var(--ems-border)]">·</span>
+            <span>
+              已分配
+              <strong class="font-medium text-[var(--ems-text-primary)] ml-1">{{
+                (result.effectiveUsage ?? 0).toLocaleString()
+              }}</strong>
+            </span>
+            <template v-if="result.totalLoss !== 0">
+              <span class="text-[var(--ems-border)]">·</span>
+              <span>
+                未计量差额
+                <strong
+                  class="font-medium ml-1"
+                  :class="result.totalLoss < 0 ? 'text-[#DC2626]' : 'text-[#D97706]'"
+                >
+                  {{ (result.totalLoss ?? 0).toLocaleString() }}（{{
+                    (result.overallLossRate ?? 0).toFixed(2)
+                  }}%）
+                </strong>
+              </span>
+            </template>
+          </div>
         </div>
 
         <el-tooltip content="导出图表 (PNG)" placement="top">
@@ -155,7 +136,28 @@
         </el-tooltip>
       </div>
 
-      <div ref="sankeyRef" class="h-[380px] w-full" />
+      <div v-if="result && !result.nodes.length" class="py-16 text-center space-y-2.5">
+        <p class="text-[14px] font-medium text-[var(--ems-text-primary)]">
+          当前厂区该介质尚未配置计量关联
+        </p>
+        <p class="text-[12.5px] text-[var(--ems-text-muted)]">
+          请前往管理后台「能源配置 → 计量关联」为工厂总表及下级区域绑定物理表计
+        </p>
+        <el-button
+          v-if="authStore.hasPermission('energy:binding:list')"
+          size="small"
+          type="primary"
+          @click="router.push('/energy/bindings')"
+        >
+          前往配置计量关联
+        </el-button>
+      </div>
+      <div
+        v-else
+        ref="sankeyRef"
+        :style="{ height: `${sankeyHeight}px` }"
+        class="w-full"
+      />
     </section>
 
     <!-- 底部：三级能源平衡核算明细表 -->
@@ -239,16 +241,20 @@
 
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { Download, HelpCircle } from 'lucide-vue-next'
 import * as echarts from 'echarts'
 import { getEnergyFlowApi } from '@/api/energy'
 import { usePortalStore } from '@/stores/portal'
 import { useAppStore } from '@/stores/app'
+import { useAuthStore } from '@/stores/auth'
 import type { EnergyFlowResult, EnergyMedium } from '@/types/energy'
 
+const router = useRouter()
 const portalStore = usePortalStore()
 const appStore = useAppStore()
+const authStore = useAuthStore()
 
 const medium = ref<EnergyMedium>('electricity')
 const granularity = ref<'day' | 'month' | 'year' | 'custom'>('month')
@@ -302,6 +308,11 @@ const periodTag = computed(() =>
     : selectedPeriod.value
 )
 
+const sankeyHeight = computed(() => {
+  const count = result.value?.nodes.length ?? 0
+  return Math.min(540, Math.max(380, count * 30))
+})
+
 function switchMedium(val: EnergyMedium) {
   if (medium.value === val) return
   medium.value = val
@@ -338,7 +349,12 @@ function handleCustomRangeChange(val: [string, string] | null) {
 }
 
 function renderSankey() {
-  if (!sankeyRef.value || !result.value) return
+  if (!result.value || !result.value.nodes.length) {
+    chart?.dispose()
+    chart = null
+    return
+  }
+  if (!sankeyRef.value) return
   if (!chart) chart = echarts.init(sankeyRef.value)
 
   const style = getComputedStyle(document.documentElement)

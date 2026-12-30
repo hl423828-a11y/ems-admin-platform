@@ -29,6 +29,30 @@ const routes: RouteRecordRaw[] = [
         meta: { title: '平台概览', perm: 'dashboard:view' }
       },
       {
+        path: 'energy/areas',
+        name: 'EnergyAreaManage',
+        component: () => import('@/views/energy/areas/index.vue'),
+        meta: { title: '区域管理', parentTitle: '能源配置', perm: 'energy:area:list' }
+      },
+      {
+        path: 'energy/meters',
+        name: 'EnergyMeterManage',
+        component: () => import('@/views/energy/meters/index.vue'),
+        meta: { title: '表计管理', parentTitle: '能源配置', perm: 'energy:meter:list' }
+      },
+      {
+        path: 'energy/bindings',
+        name: 'EnergyBindingManage',
+        component: () => import('@/views/energy/bindings/index.vue'),
+        meta: { title: '计量关联', parentTitle: '能源配置', perm: 'energy:binding:list' }
+      },
+      {
+        path: 'energy/data-ops',
+        name: 'EnergyDataOpsManage',
+        component: () => import('@/views/energy/data-ops/index.vue'),
+        meta: { title: '历史导入', parentTitle: '能源配置', perm: 'energy:dataops:list' }
+      },
+      {
         path: 'system/enterprise',
         name: 'EnterpriseManage',
         component: () => import('@/views/system/enterprise/index.vue'),
@@ -51,6 +75,12 @@ const routes: RouteRecordRaw[] = [
         name: 'RoleManage',
         component: () => import('@/views/system/role/index.vue'),
         meta: { title: '角色管理', parentTitle: '组织与权限', perm: 'sys:role:list' }
+      },
+      {
+        path: 'profile',
+        name: 'Profile',
+        component: () => import('@/views/profile/index.vue'),
+        meta: { title: '个人中心' }
       }
     ]
   },
@@ -78,6 +108,12 @@ const routes: RouteRecordRaw[] = [
         meta: { title: '实时监控' }
       },
       {
+        path: 'manual-reading',
+        name: 'PortalManualReading',
+        component: () => import('@/views/portal/manual-reading/index.vue'),
+        meta: { title: '人工抄表', perm: 'portal:manual-reading' }
+      },
+      {
         path: 'analysis',
         redirect: '/portal/analysis/statistics'
       },
@@ -85,31 +121,31 @@ const routes: RouteRecordRaw[] = [
         path: 'analysis/statistics',
         name: 'PortalAnalysisStatistics',
         component: () => import('@/views/portal/analysis/statistics.vue'),
-        meta: { title: '能耗统计', parentTitle: '能源分析', hideFactorySelector: true }
+        meta: { title: '能耗统计', parentTitle: '能源分析', hideFactorySelector: true, perm: 'portal:analysis:statistics' }
       },
       {
         path: 'analysis/yoy',
         name: 'PortalAnalysisYoy',
         component: () => import('@/views/portal/analysis/yoy.vue'),
-        meta: { title: '能耗同比', parentTitle: '能源分析', hideFactorySelector: true }
+        meta: { title: '能耗同比', parentTitle: '能源分析', hideFactorySelector: true, perm: 'portal:analysis:yoy' }
       },
       {
         path: 'analysis/mom',
         name: 'PortalAnalysisMom',
         component: () => import('@/views/portal/analysis/mom.vue'),
-        meta: { title: '能耗环比', parentTitle: '能源分析', hideFactorySelector: true }
+        meta: { title: '能耗环比', parentTitle: '能源分析', hideFactorySelector: true, perm: 'portal:analysis:mom' }
       },
       {
         path: 'analysis/benchmark',
         name: 'PortalAnalysisBenchmark',
         component: () => import('@/views/portal/analysis/benchmark.vue'),
-        meta: { title: '横向对比', parentTitle: '能源分析', hideFactorySelector: true }
+        meta: { title: '横向对比', parentTitle: '能源分析', hideFactorySelector: true, perm: 'portal:analysis:benchmark' }
       },
       {
         path: 'analysis/flow',
         name: 'PortalAnalysisFlow',
         component: () => import('@/views/portal/analysis/flow.vue'),
-        meta: { title: '能源流向', parentTitle: '能源分析' }
+        meta: { title: '能源流向', parentTitle: '能源分析', perm: 'portal:analysis:flow' }
       },
       {
         path: 'lighting',
@@ -122,6 +158,12 @@ const routes: RouteRecordRaw[] = [
         name: 'PortalReports',
         component: () => import('@/views/portal/reports/index.vue'),
         meta: { title: '报表中心' }
+      },
+      {
+        path: 'profile',
+        name: 'PortalProfile',
+        component: () => import('@/views/profile/index.vue'),
+        meta: { title: '个人中心', hideFactorySelector: true }
       }
     ]
   },

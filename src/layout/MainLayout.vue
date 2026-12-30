@@ -177,9 +177,9 @@
                 </div>
 
                 <div class="p-1">
-                  <el-dropdown-item command="portal" class="ems-user-menu-item">
-                    <LayoutGrid :size="14" :stroke-width="1.6" class="mr-2 text-[#64748B] shrink-0" />
-                    <span>切换至前台业务端</span>
+                  <el-dropdown-item command="profile" class="ems-user-menu-item">
+                    <UserRound :size="14" :stroke-width="1.6" class="mr-2 text-[#64748B] shrink-0" />
+                    <span>个人中心</span>
                   </el-dropdown-item>
                   <el-dropdown-item command="password" class="ems-user-menu-item">
                     <KeyRound :size="14" :stroke-width="1.6" class="mr-2 text-[#64748B] shrink-0" />
@@ -227,6 +227,7 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   Search,
+  UserRound,
   Zap
 } from 'lucide-vue-next'
 import AppIcon from '@/components/AppIcon.vue'
@@ -269,8 +270,8 @@ onMounted(() => {
 onBeforeUnmount(() => window.removeEventListener('keydown', handleKeydown))
 
 function handleUserCommand(cmd: string) {
-  if (cmd === 'portal') {
-    router.push('/portal/workspace')
+  if (cmd === 'profile') {
+    router.push('/profile')
   } else if (cmd === 'password') {
     pwdDialogVisible.value = true
   } else if (cmd === 'logout') {

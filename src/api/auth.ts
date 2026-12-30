@@ -88,3 +88,29 @@ export async function forceChangePasswordApi(
   saveDb(db)
   return simulateDelay(toSafeUser(target), 180)
 }
+
+export interface UpdateProfilePayload {
+  realName: string
+  phone?: string
+  email?: string
+}
+
+export async function updateProfileApi(
+  userId: string,
+  payload: UpdateProfilePayload
+): Promise<SafeUser> {
+  const db = loadDb()
+  const target = db.users.find((u) => u.id === userId)
+  if (!target) {
+    throw new Error('未找到当前用户信息')
+  }
+  const realName = payload.realName.trim()
+  if (!realName) {
+    throw new Error('姓名不能为空')
+  }
+  target.realName = realName
+  target.phone = payload.phone?.trim() || undefined
+  target.email = payload.email?.trim() || undefined
+  saveDb(db)
+  return simulateDelay(toSafeUser(target), 180)
+}

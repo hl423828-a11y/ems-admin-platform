@@ -190,9 +190,9 @@
                 </div>
 
                 <div class="p-1">
-                  <el-dropdown-item command="admin" class="ems-user-menu-item">
-                    <Settings2 :size="14" :stroke-width="1.6" class="mr-2 text-[#64748B] shrink-0" />
-                    <span>切换至管理后台</span>
+                  <el-dropdown-item command="profile" class="ems-user-menu-item">
+                    <UserRound :size="14" :stroke-width="1.6" class="mr-2 text-[#64748B] shrink-0" />
+                    <span>个人中心</span>
                   </el-dropdown-item>
                   <el-dropdown-item command="password" class="ems-user-menu-item">
                     <KeyRound :size="14" :stroke-width="1.6" class="mr-2 text-[#64748B] shrink-0" />
@@ -228,7 +228,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import {
@@ -237,6 +237,7 @@ import {
   BarChart3,
   CalendarRange,
   ChevronDown,
+  ClipboardEdit,
   FileSpreadsheet,
   Gauge,
   GitFork,
@@ -249,6 +250,7 @@ import {
   PieChart,
   Scale,
   Settings2,
+  UserRound,
   Zap
 } from 'lucide-vue-next'
 import { useAppStore } from '@/stores/app'
@@ -263,27 +265,44 @@ const appStore = useAppStore()
 const authStore = useAuthStore()
 const portalStore = usePortalStore()
 
+onMounted(() => {
+  portalStore.refreshFactories()
+})
+
 const pwdDialogVisible = ref(false)
 
-const navItems = [
+const rawNavItems = [
   { path: '/portal/workspace', label: '首页工作台', icon: LayoutGrid },
   { path: '/portal/cockpit', label: '能源驾驶舱', icon: Gauge },
   { path: '/portal/monitor', label: '实时监控', icon: Activity },
+  { path: '/portal/manual-reading', label: '人工抄表', icon: ClipboardEdit, perm: 'portal:manual-reading' },
   {
     path: '/portal/analysis',
     label: '能源分析',
     icon: BarChart3,
     children: [
-      { path: '/portal/analysis/statistics', label: '能耗统计', icon: PieChart },
-      { path: '/portal/analysis/yoy', label: '能耗同比', icon: CalendarRange },
-      { path: '/portal/analysis/mom', label: '能耗环比', icon: ArrowLeftRight },
-      { path: '/portal/analysis/benchmark', label: '横向对比', icon: Scale },
-      { path: '/portal/analysis/flow', label: '能源流向', icon: GitFork }
+      { path: '/portal/analysis/statistics', label: '能耗统计', icon: PieChart, perm: 'portal:analysis:statistics' },
+      { path: '/portal/analysis/yoy', label: '能耗同比', icon: CalendarRange, perm: 'portal:analysis:yoy' },
+      { path: '/portal/analysis/mom', label: '能耗环比', icon: ArrowLeftRight, perm: 'portal:analysis:mom' },
+      { path: '/portal/analysis/benchmark', label: '横向对比', icon: Scale, perm: 'portal:analysis:benchmark' },
+      { path: '/portal/analysis/flow', label: '能源流向', icon: GitFork, perm: 'portal:analysis:flow' }
     ]
   },
   { path: '/portal/lighting', label: '照明控制', icon: Lightbulb },
   { path: '/portal/reports', label: '报表中心', icon: FileSpreadsheet }
 ]
+
+const navItems = computed(() =>
+  rawNavItems
+    .map((item) => {
+      if (!item.children) {
+        return !item.perm || authStore.hasPermission(item.perm) ? item : null
+      }
+      const visibleChildren = item.children.filter((c) => !c.perm || authStore.hasPermission(c.perm))
+      return visibleChildren.length ? { ...item, children: visibleChildren } : null
+    })
+    .filter((x): x is NonNullable<typeof x> => Boolean(x))
+)
 
 const userInitial = computed(() => {
   const name = authStore.currentUser?.realName || authStore.currentUser?.username || 'U'
@@ -297,8 +316,8 @@ const userSubInfo = computed(() => {
 })
 
 async function handleUserCommand(cmd: string) {
-  if (cmd === 'admin') {
-    router.push('/dashboard')
+  if (cmd === 'profile') {
+    router.push('/portal/profile')
     return
   }
   if (cmd === 'password') {

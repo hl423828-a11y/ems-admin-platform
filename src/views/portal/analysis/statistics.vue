@@ -1,13 +1,14 @@
 <template>
   <div class="flex flex-col lg:flex-row gap-4 items-start">
-    <!-- 左侧树形导航面板（232px，支持按区域 / 按部门切换与收起） -->
+    <!-- 左侧树形导航面板（252px，支持按区域 / 按部门切换与收起） -->
     <aside
       v-show="!treeCollapsed"
-      class="w-full lg:w-[232px] shrink-0 rounded-[8px] border border-[var(--ems-border)] bg-[var(--ems-surface)] flex flex-col overflow-hidden lg:sticky lg:top-0 lg:h-[calc(100vh-88px)]"
+      class="w-full lg:w-[252px] shrink-0 rounded-[8px] border border-[var(--ems-border)] bg-[var(--ems-surface)] flex flex-col overflow-hidden lg:sticky lg:top-0 lg:h-[calc(100vh-88px)]"
     >
       <div class="p-3 border-b border-[var(--ems-border)] space-y-2.5">
-        <!-- 50/50 极简分段切换器 -->
+        <!-- 50/50 极简分段切换器（仅本部门数据权限仅开放按部门） -->
         <div
+          v-if="!isDeptOnly"
           class="grid grid-cols-2 p-0.5 rounded-[6px] bg-[var(--ems-surface-muted)] border border-[var(--ems-border-subtle)]"
         >
           <button
@@ -88,7 +89,7 @@
                 :stroke-width="1.5"
                 class="text-[var(--ems-text-muted)] shrink-0"
               />
-              <span class="truncate">{{ node.label }}</span>
+              <span class="truncate" :title="node.label">{{ node.label }}</span>
             </div>
           </template>
         </el-tree>
@@ -315,7 +316,13 @@
           </div>
         </div>
 
-        <div ref="chartRef" class="h-[280px] w-full" />
+        <div
+          v-if="stats && stats.kpis.currentTotal === 0"
+          class="h-[280px] flex flex-col items-center justify-center text-center text-[13px] text-[var(--ems-text-muted)]"
+        >
+          <span>当前节点暂未产生有效计量数据（可能尚未绑定表计或无抄表记录）</span>
+        </div>
+        <div v-show="!stats || stats.kpis.currentTotal > 0" ref="chartRef" class="h-[280px] w-full" />
       </section>
 
       <!-- 用能明细列表（按时段展示当前选中节点数据，与趋势图 100% 一致） -->
@@ -443,6 +450,7 @@ import {
 import * as echarts from 'echarts'
 import { getEnergyStatisticsApi, getStatisticsTreeApi } from '@/api/energy'
 import { useAppStore } from '@/stores/app'
+import { useAuthStore } from '@/stores/auth'
 import type {
   EnergyMedium,
   EnergyStatisticsResult,
@@ -452,8 +460,10 @@ import type {
 } from '@/types/energy'
 
 const appStore = useAppStore()
+const authStore = useAuthStore()
+const isDeptOnly = computed(() => authStore.effectiveDataScope.scope === 'DEPT')
 
-const treeMode = ref<StatisticsTreeMode>('area')
+const treeMode = ref<StatisticsTreeMode>(isDeptOnly.value ? 'department' : 'area')
 const treeCollapsed = ref(false)
 const treeKeyword = ref('')
 const treeData = ref<StatisticsTreeNode[]>([])

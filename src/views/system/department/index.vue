@@ -115,7 +115,7 @@
                 v-model="query.keyword"
                 placeholder="搜索部门名称、编码或负责人"
                 clearable
-                class="!w-60"
+                class="!w-72"
                 @keyup.enter="fetchTree"
                 @clear="fetchTree"
               >

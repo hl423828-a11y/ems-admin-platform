@@ -1,13 +1,14 @@
 <template>
   <div class="flex flex-col lg:flex-row gap-4 items-start">
-    <!-- 左侧多选树形面板（按区域 / 按部门，check-strictly 自由勾选同级/跨级节点） -->
+    <!-- 左侧多选树形面板（252px，按区域 / 按部门，check-strictly 自由勾选同级/跨级节点） -->
     <aside
       v-show="!treeCollapsed"
-      class="w-full lg:w-[236px] shrink-0 rounded-[8px] border border-[var(--ems-border)] bg-[var(--ems-surface)] flex flex-col overflow-hidden lg:sticky lg:top-0 lg:h-[calc(100vh-88px)]"
+      class="w-full lg:w-[252px] shrink-0 rounded-[8px] border border-[var(--ems-border)] bg-[var(--ems-surface)] flex flex-col overflow-hidden lg:sticky lg:top-0 lg:h-[calc(100vh-88px)]"
     >
       <div class="p-3 border-b border-[var(--ems-border)] space-y-2.5">
         <!-- 按区域 / 按部门分段器 -->
         <div
+          v-if="!isDeptOnly"
           class="grid grid-cols-2 p-0.5 rounded-[6px] bg-[var(--ems-surface-muted)] border border-[var(--ems-border-subtle)]"
         >
           <button
@@ -83,32 +84,43 @@
           @check="handleTreeCheck"
         >
           <template #default="{ data: node }">
-            <div class="flex items-center gap-1.5 min-w-0 pr-2 text-[13px]">
-              <Building2
-                v-if="node.level === 'group'"
-                :size="14"
-                :stroke-width="1.5"
-                class="text-[var(--ems-text-muted)] shrink-0"
-              />
-              <Factory
-                v-else-if="node.level === 'factory'"
-                :size="14"
-                :stroke-width="1.5"
-                class="text-[var(--ems-text-muted)] shrink-0"
-              />
-              <MapPin
-                v-else-if="treeMode === 'area'"
-                :size="13.5"
-                :stroke-width="1.5"
-                class="text-[var(--ems-text-muted)] shrink-0"
-              />
-              <Layers
-                v-else
-                :size="13.5"
-                :stroke-width="1.5"
-                class="text-[var(--ems-text-muted)] shrink-0"
-              />
-              <span class="truncate">{{ node.label }}</span>
+            <div class="flex items-center justify-between gap-1.5 w-full min-w-0 pr-1.5 text-[13px] group">
+              <div class="flex items-center gap-1.5 min-w-0">
+                <Building2
+                  v-if="node.level === 'group'"
+                  :size="14"
+                  :stroke-width="1.5"
+                  class="text-[var(--ems-text-muted)] shrink-0"
+                />
+                <Factory
+                  v-else-if="node.level === 'factory'"
+                  :size="14"
+                  :stroke-width="1.5"
+                  class="text-[var(--ems-text-muted)] shrink-0"
+                />
+                <MapPin
+                  v-else-if="treeMode === 'area'"
+                  :size="13.5"
+                  :stroke-width="1.5"
+                  class="text-[var(--ems-text-muted)] shrink-0"
+                />
+                <Layers
+                  v-else
+                  :size="13.5"
+                  :stroke-width="1.5"
+                  class="text-[var(--ems-text-muted)] shrink-0"
+                />
+                <span class="truncate" :title="node.label">{{ node.label }}</span>
+              </div>
+              <button
+                v-if="node.children?.length"
+                type="button"
+                class="opacity-0 group-hover:opacity-100 px-1.5 py-0.5 rounded-[4px] text-[11px] text-[var(--ems-primary)] hover:bg-[var(--ems-primary-soft)] transition-opacity shrink-0"
+                title="一键勾选该节点下所有同级子节点"
+                @click.stop="selectDirectChildren(node)"
+              >
+                对比下级
+              </button>
             </div>
           </template>
         </el-tree>
@@ -228,18 +240,58 @@
       </section>
 
       <template v-else>
+        <!-- 已选对比对象快捷胶囊条（支持一键剔除超大节点） -->
+        <div
+          v-if="result?.items.length"
+          class="flex flex-wrap items-center gap-1.5"
+        >
+          <span
+            v-for="(item, idx) in result.items"
+            :key="item.id"
+            class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-[var(--ems-border)] bg-[var(--ems-surface)] text-[12px] text-[var(--ems-text-primary)]"
+          >
+            <span
+              class="w-2 h-2 rounded-full shrink-0"
+              :style="{ backgroundColor: SERIES_PALETTE[idx % SERIES_PALETTE.length] }"
+            />
+            <span class="max-w-[140px] truncate">{{ item.name }}</span>
+            <button
+              type="button"
+              class="text-[var(--ems-text-muted)] hover:text-[var(--ems-text-primary)] transition-colors"
+              title="移除该对比对象"
+              @click="removeCheckedNode(item.id)"
+            >
+              <X :size="12" :stroke-width="1.8" />
+            </button>
+          </span>
+        </div>
+
+        <div
+          v-if="checkedNodeIds.length === 1"
+          class="rounded-[6px] border border-[var(--ems-border)] bg-[var(--ems-surface)] px-3.5 py-2 text-[12.5px] text-[var(--ems-text-secondary)]"
+        >
+          当前仅勾选 1 个对象，建议在左侧再勾选至少 1 个同级节点（或悬停上级节点点击「对比下级」）以进行横向对比。
+        </div>
+
+        <div
+          v-if="hasAncestorOverlap"
+          class="rounded-[6px] border border-[var(--ems-border)] bg-[var(--ems-surface)] px-3.5 py-2 text-[12.5px] text-[#B45309]"
+        >
+          当前已选节点包含上下级归属重叠，为防止重复累加，已自动隐藏「已选合计 / 节点均值 / 占比」统计，仅保留排名与趋势对比（建议勾选同级节点）。
+        </div>
+
         <!-- 4 张对比概览 KPI 卡 -->
         <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3.5">
           <div class="rounded-[8px] border border-[var(--ems-border)] bg-[var(--ems-surface)] px-4 py-3.5 min-w-0">
             <div class="text-[12px] font-medium text-[var(--ems-text-secondary)]">已选合计</div>
             <div class="mt-1.5 flex items-baseline gap-1 whitespace-nowrap">
               <span class="text-[22px] font-semibold tracking-tight text-[var(--ems-text-primary)] tnum">
-                {{ (result?.totalUsage ?? 0).toLocaleString() }}
+                {{ hasAncestorOverlap ? '—' : (result?.totalUsage ?? 0).toLocaleString() }}
               </span>
-              <span class="text-[12px] text-[var(--ems-text-muted)]">{{ result?.unit }}</span>
+              <span v-if="!hasAncestorOverlap" class="text-[12px] text-[var(--ems-text-muted)]">{{ result?.unit }}</span>
             </div>
             <div class="mt-1.5 text-[12px] text-[var(--ems-text-muted)] tnum">
-              共 {{ result?.items.length ?? 0 }} 个对比对象
+              {{ hasAncestorOverlap ? '存在上下级重叠' : `共 ${result?.items.length ?? 0} 个对比对象` }}
             </div>
           </div>
 
@@ -260,12 +312,12 @@
             <div class="text-[12px] font-medium text-[var(--ems-text-secondary)]">最低用能</div>
             <div class="mt-1.5 flex items-baseline gap-1 whitespace-nowrap">
               <span class="text-[22px] font-semibold tracking-tight text-[var(--ems-text-primary)] tnum">
-                {{ (result?.minItem?.value ?? 0).toLocaleString() }}
+                {{ checkedNodeIds.length < 2 ? '—' : (result?.minItem?.value ?? 0).toLocaleString() }}
               </span>
-              <span class="text-[12px] text-[var(--ems-text-muted)]">{{ result?.unit }}</span>
+              <span v-if="checkedNodeIds.length >= 2" class="text-[12px] text-[var(--ems-text-muted)]">{{ result?.unit }}</span>
             </div>
             <div class="mt-1.5 text-[12px] text-[var(--ems-text-muted)] truncate">
-              {{ result?.minItem?.name || '-' }}
+              {{ checkedNodeIds.length < 2 ? '需至少 2 项对比' : result?.minItem?.name || '-' }}
             </div>
           </div>
 
@@ -273,12 +325,18 @@
             <div class="text-[12px] font-medium text-[var(--ems-text-secondary)]">节点均值</div>
             <div class="mt-1.5 flex items-baseline gap-1 whitespace-nowrap">
               <span class="text-[22px] font-semibold tracking-tight text-[var(--ems-text-primary)] tnum">
-                {{ (result?.avgUsage ?? 0).toLocaleString() }}
+                {{ hasAncestorOverlap || checkedNodeIds.length < 2 ? '—' : (result?.avgUsage ?? 0).toLocaleString() }}
               </span>
-              <span class="text-[12px] text-[var(--ems-text-muted)]">{{ result?.unit }}</span>
+              <span v-if="!hasAncestorOverlap && checkedNodeIds.length >= 2" class="text-[12px] text-[var(--ems-text-muted)]">{{ result?.unit }}</span>
             </div>
             <div class="mt-1.5 text-[12px] text-[var(--ems-text-muted)] tnum">
-              极差 {{ ((result?.maxItem?.value ?? 0) - (result?.minItem?.value ?? 0)).toLocaleString() }} {{ result?.unit }}
+              {{
+                hasAncestorOverlap
+                  ? '存在上下级重叠'
+                  : checkedNodeIds.length < 2
+                    ? '需至少 2 项对比'
+                    : `极差 ${((result?.maxItem?.value ?? 0) - (result?.minItem?.value ?? 0)).toLocaleString()} ${result?.unit}`
+              }}
             </div>
           </div>
         </div>
@@ -309,18 +367,25 @@
                   >
                     排名
                   </button>
-                  <button
-                    type="button"
-                    class="h-6 px-2.5 rounded-[4px] text-[12px] font-medium transition-all"
-                    :class="
-                      rankView === 'pie'
-                        ? 'bg-[var(--ems-surface)] text-[var(--ems-text-primary)] shadow-[0_1px_2px_rgba(15,23,42,0.06)]'
-                        : 'text-[var(--ems-text-secondary)] hover:text-[var(--ems-text-primary)]'
-                    "
-                    @click="switchRankView('pie')"
+                  <el-tooltip
+                    :disabled="!hasAncestorOverlap"
+                    content="包含上下级重叠节点，不可计算占比"
+                    placement="top"
                   >
-                    占比
-                  </button>
+                    <button
+                      type="button"
+                      :disabled="hasAncestorOverlap"
+                      class="h-6 px-2.5 rounded-[4px] text-[12px] font-medium transition-all disabled:opacity-40 disabled:cursor-not-allowed"
+                      :class="
+                        rankView === 'pie'
+                          ? 'bg-[var(--ems-surface)] text-[var(--ems-text-primary)] shadow-[0_1px_2px_rgba(15,23,42,0.06)]'
+                          : 'text-[var(--ems-text-secondary)] hover:text-[var(--ems-text-primary)]'
+                      "
+                      @click="switchRankView('pie')"
+                    >
+                      占比
+                    </button>
+                  </el-tooltip>
                 </div>
 
                 <el-tooltip content="导出图表 (PNG)" placement="top">
@@ -452,14 +517,16 @@
             <el-table-column prop="diffToAvgRate" label="较均值" align="right" width="96">
               <template #default="{ row }">
                 <span class="tnum text-[var(--ems-text-secondary)]">
-                  {{ row.diffToAvgRate > 0 ? '+' : '' }}{{ row.diffToAvgRate }}%
+                  {{ hasAncestorOverlap || checkedNodeIds.length < 2 ? '—' : `${row.diffToAvgRate > 0 ? '+' : ''}${row.diffToAvgRate}%` }}
                 </span>
               </template>
             </el-table-column>
 
             <el-table-column prop="sharePercent" label="占比" align="right" width="88">
               <template #default="{ row }">
-                <span class="tnum text-[var(--ems-text-secondary)]">{{ row.sharePercent }}%</span>
+                <span class="tnum text-[var(--ems-text-secondary)]">
+                  {{ hasAncestorOverlap ? '—' : `${row.sharePercent}%` }}
+                </span>
               </template>
             </el-table-column>
           </el-table>
@@ -481,11 +548,13 @@ import {
   MapPin,
   PanelLeftClose,
   PanelLeftOpen,
-  Search
+  Search,
+  X
 } from 'lucide-vue-next'
 import * as echarts from 'echarts'
 import { getEnergyBenchmarkApi, getStatisticsTreeApi } from '@/api/energy'
 import { useAppStore } from '@/stores/app'
+import { useAuthStore } from '@/stores/auth'
 import type {
   EnergyBenchmarkItem,
   EnergyBenchmarkResult,
@@ -495,8 +564,10 @@ import type {
 } from '@/types/energy'
 
 const appStore = useAppStore()
+const authStore = useAuthStore()
+const isDeptOnly = computed(() => authStore.effectiveDataScope.scope === 'DEPT')
 
-const treeMode = ref<StatisticsTreeMode>('area')
+const treeMode = ref<StatisticsTreeMode>(isDeptOnly.value ? 'department' : 'area')
 const treeCollapsed = ref(false)
 const treeKeyword = ref('')
 const treeData = ref<StatisticsTreeNode[]>([])
@@ -562,6 +633,24 @@ const mainPeriodLabel = computed(() =>
   granularity.value === 'custom' ? `${customRange.value[0]}~${customRange.value[1]}` : selectedPeriod.value
 )
 
+const hasAncestorOverlap = computed(() => {
+  if (checkedNodeIds.value.length < 2) return false
+  const checkedSet = new Set(checkedNodeIds.value)
+  let overlap = false
+  const walk = (nodes: StatisticsTreeNode[], hasSelectedAncestor: boolean) => {
+    for (const n of nodes) {
+      const selfSelected = checkedSet.has(n.id)
+      if (selfSelected && hasSelectedAncestor) {
+        overlap = true
+        return
+      }
+      if (n.children?.length) walk(n.children, hasSelectedAncestor || selfSelected)
+    }
+  }
+  walk(treeData.value, false)
+  return overlap
+})
+
 function filterTreeNode(value: string, data: Record<string, unknown>) {
   if (!value) return true
   return String(data.label || '').toLowerCase().includes(value.trim().toLowerCase())
@@ -572,9 +661,12 @@ watch(treeKeyword, (val) => {
 })
 
 function getDefaultNodeIds(nodes: StatisticsTreeNode[]): string[] {
-  // 默认勾选集团下 3 个同级厂区节点，便于直接横向对比
-  const factories = nodes[0]?.children ?? []
-  return factories.map((f) => f.id)
+  if (!nodes.length) return []
+  // 默认勾选同级工厂或区域节点（最多 6 项），便于直接横向对比
+  if (nodes.length === 1 && nodes[0].children?.length) {
+    return nodes[0].children.slice(0, 6).map((c) => c.id)
+  }
+  return nodes.slice(0, 6).map((n) => n.id)
 }
 
 async function loadTree() {
@@ -603,6 +695,24 @@ function selectDefaultNodes() {
 function clearCheckedNodes() {
   checkedNodeIds.value = []
   treeRef.value?.setCheckedKeys([], false)
+  fetchData()
+}
+
+function selectDirectChildren(node: StatisticsTreeNode) {
+  if (!node.children?.length) return
+  const keys = node.children.slice(0, 8).map((c) => c.id)
+  if (node.children.length > 8) {
+    ElMessage.info(`「${node.label}」下共 ${node.children.length} 个子节点，已自动选取前 8 项`)
+  }
+  checkedNodeIds.value = keys
+  treeRef.value?.setCheckedKeys(keys, false)
+  fetchData()
+}
+
+function removeCheckedNode(id: string) {
+  const next = checkedNodeIds.value.filter((k) => k !== id)
+  checkedNodeIds.value = next
+  treeRef.value?.setCheckedKeys(next, false)
   fetchData()
 }
 
@@ -663,10 +773,18 @@ function handleCustomRangeChange(val: [string, string] | null) {
 }
 
 function switchRankView(view: 'bar' | 'pie') {
+  if (view === 'pie' && hasAncestorOverlap.value) return
   if (rankView.value === view) return
   rankView.value = view
   renderCharts()
 }
+
+watch(hasAncestorOverlap, (overlap) => {
+  if (overlap && rankView.value === 'pie') {
+    rankView.value = 'bar'
+    renderCharts()
+  }
+})
 
 function getSummaries(param: { columns: Array<{ property?: string }>; data: EnergyBenchmarkItem[] }) {
   const { columns, data: rows } = param
@@ -675,8 +793,8 @@ function getSummaries(param: { columns: Array<{ property?: string }>; data: Ener
   return columns.map((col, idx) => {
     if (idx === 0) return '合计'
     const prop = col.property as keyof EnergyBenchmarkItem | undefined
-    if (prop === 'currentUsage') return curSum.toLocaleString()
-    if (prop === 'sharePercent') return '100%'
+    if (prop === 'currentUsage') return hasAncestorOverlap.value ? '—' : curSum.toLocaleString()
+    if (prop === 'sharePercent') return hasAncestorOverlap.value ? '—' : '100%'
     return ''
   })
 }
@@ -691,7 +809,6 @@ function renderCharts() {
   }
 
   const style = getComputedStyle(document.documentElement)
-  const primary = style.getPropertyValue('--ems-primary').trim() || '#2563eb'
   const textMuted = style.getPropertyValue('--ems-text-muted').trim() || '#94a3b8'
   const border = style.getPropertyValue('--ems-border').trim() || '#e2e8f0'
   const surface = style.getPropertyValue('--ems-surface').trim() || '#ffffff'
@@ -744,20 +861,28 @@ function renderCharts() {
               name: '用能总量',
               type: 'bar',
               barMaxWidth: 20,
-              itemStyle: { color: primary, borderRadius: [0, 3, 3, 0] },
-              data: items.map((i) => i.currentUsage),
-              markLine: {
-                silent: true,
-                symbol: 'none',
-                lineStyle: { type: 'dashed', color: textMuted, width: 1, opacity: 0.8 },
-                label: {
-                  formatter: `均值 ${result.value.avgUsage.toLocaleString()}`,
-                  color: textMuted,
-                  fontSize: 11,
-                  position: 'insideEndTop'
-                },
-                data: [{ xAxis: result.value.avgUsage }]
-              }
+              data: items.map((i, idx) => ({
+                value: i.currentUsage,
+                itemStyle: {
+                  color: SERIES_PALETTE[idx % SERIES_PALETTE.length],
+                  borderRadius: [0, 3, 3, 0]
+                }
+              })),
+              markLine:
+                !hasAncestorOverlap.value && items.length >= 2
+                  ? {
+                      silent: true,
+                      symbol: 'none',
+                      lineStyle: { type: 'dashed', color: textMuted, width: 1, opacity: 0.85 },
+                      label: {
+                        formatter: `均值 ${result.value.avgUsage.toLocaleString()}`,
+                        color: textMuted,
+                        fontSize: 11,
+                        position: 'insideEndTop'
+                      },
+                      data: [{ xAxis: result.value.avgUsage }]
+                    }
+                  : undefined
             }
           ]
         },

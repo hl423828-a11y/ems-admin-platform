@@ -53,14 +53,21 @@ export function loadDb(): MockDatabase {
       Array.isArray(parsed.roles) &&
       Array.isArray(parsed.users) &&
       parsed.users.every((u) => Boolean(u.dataScope)) &&
-      !parsed.permissions.some((p) => p.id === 'perm-menu')
+      !parsed.permissions.some((p) => p.id === 'perm-menu') &&
+      parsed.permissions.some((p) => p.id === 'perm-portal-manual-reading') &&
+      parsed.permissions.some((p) => p.id === 'perm-energy-area' && p.name === '区域管理') &&
+      parsed.permissions.some((p) => p.id === 'perm-energy-binding' && p.name === '计量关联') &&
+      parsed.permissions.some((p) => p.id === 'perm-portal-flow')
 
     if (!hasValidSchema) {
       const initial = getInitialDb()
       saveDb(initial)
       return initial
     }
-    return parsed as MockDatabase
+    const db = parsed as MockDatabase
+    // 静态功能权限树始终以代码 SEED_PERMISSIONS 为唯一真源，避免菜单名/权限码被旧缓存锁死
+    db.permissions = clone(SEED_PERMISSIONS)
+    return db
   } catch {
     const initial = getInitialDb()
     saveDb(initial)

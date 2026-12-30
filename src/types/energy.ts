@@ -219,6 +219,23 @@ export interface EnergyReportItem {
   totalCostYuan: number
   generatedAt: string // YYYY-MM-DD HH:mm
   status: 'ready' | 'generating'
+  triggerSource?: 'manual' | 'schedule'
+  scheduleName?: string
+  yoyRate?: number
+  momRate?: number
+  lossRate?: number
+  summaryNote?: string
+  recommendations?: string[]
+  trendLabels?: string[]
+  trendValues?: number[]
+  balanceRows?: {
+    tier: string
+    nodeName: string
+    inputVal: number
+    subMeterSum: number
+    diffVal: number
+    lossRate: number
+  }[]
   rows: {
     itemName: string
     electricityKwh: number
@@ -227,6 +244,23 @@ export interface EnergyReportItem {
     tce: number
     costYuan: number
   }[]
+}
+
+export interface ReportSchedulePlan {
+  id: string
+  name: string
+  type: EnergyReportItem['type']
+  factoryId: string
+  factoryName: string
+  frequency: 'daily' | 'weekly' | 'monthly'
+  runTime: string // HH:mm
+  dayOfWeek?: number // 1..7
+  dayOfMonth?: number // 1..28
+  cronDesc: string
+  autoPdf: boolean
+  enabled: boolean
+  lastRunAt?: string // YYYY-MM-DD HH:mm
+  nextRunAt: string // YYYY-MM-DD HH:mm
 }
 
 // ==================== 能源分析 6 大子模块类型 ====================

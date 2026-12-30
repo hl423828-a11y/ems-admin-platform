@@ -1,0 +1,1317 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>工厂 2D 智能照明控制演示平台</title>
+  <style>
+    :root {
+      --bg-deep: #060b16;
+      --bg-cad: #08101f;
+      --glass-bg: rgba(10, 18, 34, 0.78);
+      --glass-border: rgba(148, 163, 184, 0.16);
+      --text-primary: #f1f5f9;
+      --text-secondary: #94a3b8;
+      --text-muted: #64748b;
+      --accent: #38bdf8;
+      --success: #34d399;
+      --warning: #fbbf24;
+      --danger: #f87171;
+      --radius: 12px;
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: var(--bg-deep);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .tnum {
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* 画布视口 */
+    #viewport {
+      position: fixed;
+      inset: 0;
+      z-index: 1;
+      overflow: hidden;
+      cursor: grab;
+      background:
+        radial-gradient(circle at 50% 50%, rgba(14, 30, 58, 0.45) 0%, rgba(6, 11, 22, 0.96) 80%),
+        var(--bg-deep);
+    }
+
+    #viewport.grabbing {
+      cursor: grabbing;
+    }
+
+    #plan-stage {
+      position: absolute;
+      left: 0;
+      top: 0;
+      transform-origin: 0 0;
+      will-change: transform;
+    }
+
+    #cad-svg {
+      display: block;
+      width: 1200px;
+      height: 700px;
+      overflow: visible;
+    }
+
+    /* 脉冲选中圈动画 */
+    @keyframes pulse-ring {
+      0%   { transform: scale(0.92); opacity: 0.95; }
+      50%  { transform: scale(1.16); opacity: 0.45; }
+      100% { transform: scale(0.92); opacity: 0.95; }
+    }
+
+    .lamp-select-ring {
+      transform-box: fill-box;
+      transform-origin: center;
+      animation: pulse-ring 1.6s ease-in-out infinite;
+    }
+
+    /* 应急红光频闪动画 */
+    @keyframes alarm-blink {
+      0%, 100% { opacity: 1; }
+      50%      { opacity: 0.25; }
+    }
+
+    .alarm-flash {
+      animation: alarm-blink 0.85s ease-in-out infinite;
+    }
+
+    /* 玻璃拟态面板 */
+    .glass-panel {
+      background: var(--glass-bg);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid var(--glass-border);
+      border-radius: var(--radius);
+      box-shadow: 0 12px 36px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+    }
+
+    /* 顶部栏 */
+    .top-bar {
+      position: fixed;
+      top: 14px;
+      left: 14px;
+      right: 14px;
+      height: 58px;
+      z-index: 10;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 18px;
+      gap: 14px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      min-width: 0;
+    }
+
+    .brand-icon {
+      width: 34px;
+      height: 34px;
+      border-radius: 9px;
+      background: linear-gradient(135deg, rgba(56, 189, 248, 0.22), rgba(14, 165, 233, 0.08));
+      border: 1px solid rgba(56, 189, 248, 0.4);
+      display: grid;
+      place-items: center;
+      color: var(--accent);
+      flex-shrink: 0;
+    }
+
+    .brand-title {
+      font-size: 16px;
+      font-weight: 600;
+      letter-spacing: 0.3px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .brand-badge {
+      font-size: 11px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: rgba(56, 189, 248, 0.14);
+      color: var(--accent);
+      border: 1px solid rgba(56, 189, 248, 0.28);
+      white-space: nowrap;
+    }
+
+    .top-metrics {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-shrink: 0;
+    }
+
+    .metric-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 12px;
+      border-radius: 8px;
+      background: rgba(15, 23, 42, 0.58);
+      border: 1px solid rgba(148, 163, 184, 0.12);
+    }
+
+    .metric-label {
+      font-size: 12px;
+      color: var(--text-secondary);
+    }
+
+    .metric-value {
+      font-size: 15px;
+      font-weight: 600;
+    }
+
+    .metric-unit {
+      font-size: 11px;
+      font-weight: 400;
+      color: var(--text-muted);
+      margin-left: 2px;
+    }
+
+    /* 左侧控制面板 */
+    .left-panel {
+      position: fixed;
+      top: 86px;
+      left: 14px;
+      bottom: 14px;
+      width: 300px;
+      z-index: 10;
+      padding: 15px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      overflow-y: auto;
+    }
+
+    /* 右侧单灯详情面板 */
+    .right-panel {
+      position: fixed;
+      top: 86px;
+      right: 14px;
+      width: 288px;
+      z-index: 10;
+      padding: 15px;
+      display: flex;
+      flex-direction: column;
+      gap: 13px;
+      max-height: calc(100vh - 100px);
+      overflow-y: auto;
+    }
+
+    .section-title {
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: 0.6px;
+      color: var(--text-secondary);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 9px;
+    }
+
+    .divider {
+      height: 1px;
+      background: var(--glass-border);
+    }
+
+    /* 场景模式按钮 */
+    .scene-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .scene-btn {
+      appearance: none;
+      border: 1px solid var(--glass-border);
+      background: rgba(15, 23, 42, 0.56);
+      color: var(--text-primary);
+      border-radius: 9px;
+      padding: 9px 10px;
+      cursor: pointer;
+      text-align: left;
+      transition: all 0.2s ease;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    .scene-btn:hover {
+      background: rgba(30, 41, 59, 0.78);
+      border-color: rgba(148, 163, 184, 0.35);
+    }
+
+    .scene-btn.active {
+      background: rgba(56, 189, 248, 0.14);
+      border-color: var(--accent);
+      box-shadow: 0 0 14px rgba(56, 189, 248, 0.18);
+    }
+
+    .scene-btn.alarm.active {
+      background: rgba(248, 113, 113, 0.16);
+      border-color: var(--danger);
+      box-shadow: 0 0 16px rgba(248, 113, 113, 0.25);
+    }
+
+    .scene-btn-title {
+      font-size: 13px;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .scene-btn-desc {
+      font-size: 11px;
+      color: var(--text-secondary);
+    }
+
+    .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    /* 区域控制卡片 */
+    .zone-list {
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+
+    .zone-card {
+      background: rgba(15, 23, 42, 0.5);
+      border: 1px solid rgba(148, 163, 184, 0.12);
+      border-radius: 10px;
+      padding: 10px 11px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .zone-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .zone-name {
+      font-size: 13px;
+      font-weight: 600;
+    }
+
+    .zone-meta {
+      font-size: 11px;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
+    /* 开关 Switch */
+    .switch {
+      position: relative;
+      width: 38px;
+      height: 20px;
+      flex-shrink: 0;
+      cursor: pointer;
+    }
+
+    .switch input {
+      opacity: 0;
+      width: 0;
+      height: 0;
+    }
+
+    .switch-slider {
+      position: absolute;
+      inset: 0;
+      background: rgba(71, 85, 105, 0.65);
+      border-radius: 999px;
+      transition: 0.2s;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .switch-slider::before {
+      content: "";
+      position: absolute;
+      height: 14px;
+      width: 14px;
+      left: 2px;
+      top: 2px;
+      background: #fff;
+      border-radius: 50%;
+      transition: 0.2s;
+    }
+
+    .switch input:checked + .switch-slider {
+      background: var(--accent);
+    }
+
+    .switch input:checked + .switch-slider::before {
+      transform: translateX(18px);
+    }
+
+    /* 滑块 */
+    .slider-row {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+    }
+
+    .slider-label {
+      font-size: 11px;
+      color: var(--text-secondary);
+      width: 30px;
+      flex-shrink: 0;
+    }
+
+    .slider-val {
+      font-size: 12px;
+      width: 36px;
+      text-align: right;
+      flex-shrink: 0;
+    }
+
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 5px;
+      border-radius: 999px;
+      background: rgba(51, 65, 85, 0.85);
+      outline: none;
+      cursor: pointer;
+    }
+
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: var(--accent);
+      border: 2px solid #fff;
+      box-shadow: 0 0 8px rgba(56, 189, 248, 0.6);
+      cursor: pointer;
+    }
+
+    /* 右侧单灯详情 */
+    .lamp-header-box {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: rgba(15, 23, 42, 0.6);
+      border: 1px solid rgba(56, 189, 248, 0.25);
+    }
+
+    .lamp-id {
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--accent);
+    }
+
+    .lamp-zone-tag {
+      font-size: 11px;
+      color: var(--text-secondary);
+      margin-top: 2px;
+    }
+
+    .stat-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .stat-box {
+      padding: 9px 10px;
+      border-radius: 8px;
+      background: rgba(15, 23, 42, 0.45);
+      border: 1px solid rgba(148, 163, 184, 0.1);
+    }
+
+    .stat-box-label {
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    .stat-box-val {
+      font-size: 15px;
+      font-weight: 600;
+      margin-top: 3px;
+    }
+
+    .color-btn-group {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 7px;
+    }
+
+    .color-btn {
+      appearance: none;
+      border: 1px solid var(--glass-border);
+      background: rgba(15, 23, 42, 0.55);
+      color: var(--text-secondary);
+      border-radius: 8px;
+      padding: 8px 4px;
+      font-size: 12px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .color-btn.active {
+      border-color: var(--accent);
+      background: rgba(56, 189, 248, 0.14);
+      color: var(--text-primary);
+      font-weight: 600;
+    }
+
+    .color-swatch {
+      width: 15px;
+      height: 15px;
+      border-radius: 50%;
+      border: 1px solid rgba(255, 255, 255, 0.3);
+    }
+
+    /* 底部悬浮工具栏（重置视图 + 上传底图） */
+    .bottom-toolbar {
+      position: fixed;
+      bottom: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 10;
+      padding: 6px 10px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      border-radius: 999px;
+    }
+
+    .tool-btn {
+      appearance: none;
+      border: 1px solid rgba(148, 163, 184, 0.18);
+      background: rgba(15, 23, 42, 0.65);
+      color: var(--text-primary);
+      font-size: 12px;
+      font-weight: 500;
+      padding: 6px 13px;
+      border-radius: 999px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.2s ease;
+      white-space: nowrap;
+    }
+
+    .tool-btn:hover {
+      border-color: var(--accent);
+      color: var(--accent);
+      background: rgba(56, 189, 248, 0.12);
+    }
+
+    .zoom-badge {
+      font-size: 12px;
+      color: var(--text-secondary);
+      padding: 0 6px;
+      min-width: 48px;
+      text-align: center;
+    }
+
+    /* 悬浮 Tooltip */
+    #lamp-tooltip {
+      position: fixed;
+      z-index: 30;
+      pointer-events: none;
+      display: none;
+      padding: 8px 11px;
+      border-radius: 8px;
+      background: rgba(8, 15, 30, 0.92);
+      border: 1px solid rgba(56, 189, 248, 0.38);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55);
+      font-size: 12px;
+      line-height: 1.5;
+      min-width: 145px;
+    }
+
+    .hint-box {
+      font-size: 11px;
+      line-height: 1.5;
+      color: var(--text-muted);
+      background: rgba(15, 23, 42, 0.35);
+      border-radius: 8px;
+      padding: 8px 10px;
+      border: 1px dashed rgba(148, 163, 184, 0.18);
+    }
+
+    ::-webkit-scrollbar { width: 5px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.22); border-radius: 999px; }
+
+    @media (max-width: 1100px) {
+      .left-panel { width: 266px; }
+      .right-panel { width: 256px; }
+      .brand-badge { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <!-- 2D CAD 平面图交互视口 -->
+  <div id="viewport">
+    <div id="plan-stage">
+      <svg id="cad-svg" viewBox="0 0 1200 700" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <!-- 细密 CAD 蓝图网格 -->
+          <pattern id="cad-grid-sm" width="25" height="25" patternUnits="userSpaceOnUse">
+            <path d="M 25 0 L 0 0 0 25" fill="none" stroke="rgba(56, 189, 248, 0.06)" stroke-width="1" />
+          </pattern>
+          <pattern id="cad-grid-lg" width="100" height="100" patternUnits="userSpaceOnUse">
+            <rect width="100" height="100" fill="url(#cad-grid-sm)" />
+            <path d="M 100 0 L 0 0 0 100" fill="none" stroke="rgba(56, 189, 248, 0.12)" stroke-width="1" />
+          </pattern>
+
+          <!-- 三种色温径向光晕渐变 -->
+          <radialGradient id="glow-cool" cx="50%" cy="50%" r="50%">
+            <stop offset="0%" stop-color="#e2f1ff" stop-opacity="0.88" />
+            <stop offset="32%" stop-color="#bae6fd" stop-opacity="0.42" />
+            <stop offset="70%" stop-color="#38bdf8" stop-opacity="0.12" />
+            <stop offset="100%" stop-color="#38bdf8" stop-opacity="0" />
+          </radialGradient>
+          <radialGradient id="glow-warm" cx="50%" cy="50%" r="50%">
+            <stop offset="0%" stop-color="#fef3c7" stop-opacity="0.88" />
+            <stop offset="32%" stop-color="#fcd34d" stop-opacity="0.42" />
+            <stop offset="70%" stop-color="#f59e0b" stop-opacity="0.12" />
+            <stop offset="100%" stop-color="#f59e0b" stop-opacity="0" />
+          </radialGradient>
+          <radialGradient id="glow-red" cx="50%" cy="50%" r="50%">
+            <stop offset="0%" stop-color="#fecaca" stop-opacity="0.92" />
+            <stop offset="35%" stop-color="#ef4444" stop-opacity="0.48" />
+            <stop offset="75%" stop-color="#dc2626" stop-opacity="0.14" />
+            <stop offset="100%" stop-color="#dc2626" stop-opacity="0" />
+          </radialGradient>
+        </defs>
+
+        <!-- 底层背景 -->
+        <rect x="0" y="0" width="1200" height="700" fill="#08101f" rx="8" />
+        <rect x="0" y="0" width="1200" height="700" fill="url(#cad-grid-lg)" rx="8" />
+
+        <!-- 可选：用户上传的真实工厂平面底图 -->
+        <image id="custom-bg-image" x="40" y="40" width="1120" height="620" preserveAspectRatio="xMidYMid meet" opacity="0.82" style="display: none;" />
+
+        <!-- 默认 CAD 蓝图图层 -->
+        <g id="default-cad-layer">
+          <!-- 外墙双线轮廓 -->
+          <rect x="44" y="44" width="1112" height="612" fill="none" stroke="#38bdf8" stroke-width="2.2" stroke-opacity="0.65" />
+          <rect x="52" y="52" width="1096" height="596" fill="none" stroke="#38bdf8" stroke-width="0.9" stroke-opacity="0.3" />
+
+          <!-- 工厂大门 CAD 符号（底部主物流门 + 右侧人行门） -->
+          <g stroke="#38bdf8" stroke-width="1.6" fill="none" opacity="0.85">
+            <!-- 底部物流双开门 -->
+            <rect x="530" y="646" width="140" height="12" fill="#08101f" stroke="none" />
+            <line x1="530" y1="652" x2="530" y2="592" />
+            <line x1="670" y1="652" x2="670" y2="592" />
+            <path d="M 530 592 A 60 60 0 0 1 590 652" stroke-dasharray="4 3" opacity="0.7" />
+            <path d="M 670 592 A 60 60 0 0 0 610 652" stroke-dasharray="4 3" opacity="0.7" />
+            <text x="600" y="676" fill="#7dd3fc" stroke="none" font-size="11" text-anchor="middle">主物流通道门 (6.0m)</text>
+          </g>
+
+          <!-- 区域分割线与标注 -->
+          <!-- A区：装配车间 (x: 60..420) -->
+          <rect x="64" y="64" width="348" height="572" fill="rgba(56, 189, 248, 0.025)" stroke="rgba(56, 189, 248, 0.25)" stroke-dasharray="6 4" />
+          <text x="80" y="90" fill="#7dd3fc" font-size="14" font-weight="600">A区 · 装配车间</text>
+          <text x="80" y="108" fill="#64748b" font-size="11">ASSEMBLY LINE ZONE</text>
+
+          <!-- A区示意设备：两条装配流水线 + 工位 -->
+          <g stroke="#334155" stroke-width="1.5" fill="rgba(30, 41, 59, 0.55)">
+            <rect x="115" y="145" width="76" height="420" rx="4" />
+            <rect x="285" y="145" width="76" height="420" rx="4" />
+            <!-- 流水线工位分隔 -->
+            <g stroke="#475569" stroke-width="1" stroke-dasharray="3 3">
+              <line x1="115" y1="250" x2="191" y2="250" />
+              <line x1="115" y1="355" x2="191" y2="355" />
+              <line x1="115" y1="460" x2="191" y2="460" />
+              <line x1="285" y1="250" x2="361" y2="250" />
+              <line x1="285" y1="355" x2="361" y2="355" />
+              <line x1="285" y1="460" x2="361" y2="460" />
+            </g>
+            <!-- 线体中心输送带线 -->
+            <line x1="153" y1="155" x2="153" y2="555" stroke="#38bdf8" stroke-opacity="0.35" stroke-dasharray="8 5" />
+            <line x1="323" y1="155" x2="323" y2="555" stroke="#38bdf8" stroke-opacity="0.35" stroke-dasharray="8 5" />
+          </g>
+          <text x="153" y="584" fill="#64748b" font-size="11" text-anchor="middle">1# 装配线</text>
+          <text x="323" y="584" fill="#64748b" font-size="11" text-anchor="middle">2# 装配线</text>
+
+          <!-- B区：仓储区 (x: 424..776) -->
+          <rect x="426" y="64" width="348" height="572" fill="rgba(52, 211, 153, 0.025)" stroke="rgba(52, 211, 153, 0.25)" stroke-dasharray="6 4" />
+          <text x="442" y="90" fill="#6ee7b7" font-size="14" font-weight="600">B区 · 仓储区</text>
+          <text x="442" y="108" fill="#64748b" font-size="11">WAREHOUSE &amp; RACKING</text>
+
+          <!-- B区示意货架：3排立体货架 -->
+          <g stroke="#334155" stroke-width="1.4" fill="rgba(30, 41, 59, 0.5)">
+            <rect x="462" y="140" width="54" height="410" rx="2" />
+            <rect x="573" y="140" width="54" height="410" rx="2" />
+            <rect x="684" y="140" width="54" height="410" rx="2" />
+            <!-- 货架格线 -->
+            <g stroke="#475569" stroke-width="1">
+              <line x1="462" y1="222" x2="516" y2="222" /><line x1="462" y1="304" x2="516" y2="304" />
+              <line x1="462" y1="386" x2="516" y2="386" /><line x1="462" y1="468" x2="516" y2="468" />
+              <line x1="573" y1="222" x2="627" y2="222" /><line x1="573" y1="304" x2="627" y2="304" />
+              <line x1="573" y1="386" x2="627" y2="386" /><line x1="573" y1="468" x2="627" y2="468" />
+              <line x1="684" y1="222" x2="738" y2="222" /><line x1="684" y1="304" x2="738" y2="304" />
+              <line x1="684" y1="386" x2="738" y2="386" /><line x1="684" y1="468" x2="738" y2="468" />
+            </g>
+          </g>
+          <text x="489" y="570" fill="#64748b" font-size="11" text-anchor="middle">A排货架</text>
+          <text x="600" y="570" fill="#64748b" font-size="11" text-anchor="middle">B排货架</text>
+          <text x="711" y="570" fill="#64748b" font-size="11" text-anchor="middle">C排货架</text>
+
+          <!-- C区：办公 / 检测区 (x: 788..1136) -->
+          <rect x="788" y="64" width="348" height="572" fill="rgba(167, 139, 250, 0.025)" stroke="rgba(167, 139, 250, 0.25)" stroke-dasharray="6 4" />
+          <text x="804" y="90" fill="#c4b5fd" font-size="14" font-weight="600">C区 · 办公 / 检测区</text>
+          <text x="804" y="108" fill="#64748b" font-size="11">QA LAB &amp; OFFICE</text>
+
+          <!-- C区隔断与检测台、办公桌 -->
+          <line x1="788" y1="350" x2="1136" y2="350" stroke="#8b5cf6" stroke-width="1.5" stroke-opacity="0.45" />
+          <g stroke="#334155" stroke-width="1.4" fill="rgba(30, 41, 59, 0.55)">
+            <!-- 精密检测台 -->
+            <rect x="835" y="155" width="110" height="145" rx="4" />
+            <rect x="985" y="155" width="110" height="145" rx="4" />
+            <!-- 办公工位 -->
+            <rect x="835" y="400" width="110" height="65" rx="3" />
+            <rect x="985" y="400" width="110" height="65" rx="3" />
+            <rect x="835" y="500" width="110" height="65" rx="3" />
+            <rect x="985" y="500" width="110" height="65" rx="3" />
+          </g>
+          <text x="890" y="232" fill="#94a3b8" font-size="11" text-anchor="middle">光学检测台</text>
+          <text x="1040" y="232" fill="#94a3b8" font-size="11" text-anchor="middle">环境试验台</text>
+          <text x="962" y="592" fill="#64748b" font-size="11" text-anchor="middle">工程办公区</text>
+
+          <!-- CAD 柱网结构点 -->
+          <g fill="#1e293b" stroke="#38bdf8" stroke-width="1.2" opacity="0.85">
+            <rect x="40" y="40" width="10" height="10" /><rect x="415" y="40" width="10" height="10" />
+            <rect x="777" y="40" width="10" height="10" /><rect x="1150" y="40" width="10" height="10" />
+            <rect x="40" y="345" width="10" height="10" /><rect x="415" y="345" width="10" height="10" />
+            <rect x="777" y="345" width="10" height="10" /><rect x="1150" y="345" width="10" height="10" />
+            <rect x="40" y="650" width="10" height="10" /><rect x="415" y="650" width="10" height="10" />
+            <rect x="777" y="650" width="10" height="10" /><rect x="1150" y="650" width="10" height="10" />
+          </g>
+        </g>
+
+        <!-- 光晕层（位于灯具图标下方） -->
+        <g id="glow-layer"></g>
+
+        <!-- 灯具交互点位层 -->
+        <g id="lamp-layer"></g>
+      </svg>
+    </div>
+  </div>
+
+  <!-- 鼠标悬停 Tooltip -->
+  <div id="lamp-tooltip"></div>
+
+  <!-- 顶部栏 -->
+  <header class="top-bar glass-panel">
+    <div class="brand">
+      <div class="brand-icon">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/>
+          <path d="M9 18h6"/>
+          <path d="M10 22h4"/>
+        </svg>
+      </div>
+      <div class="brand-title">工厂 2D 智能照明控制演示平台</div>
+      <span class="brand-badge">CAD 平面集控</span>
+    </div>
+
+    <div class="top-metrics">
+      <div class="metric-item">
+        <span class="metric-label">在线灯具</span>
+        <span class="metric-value tnum" id="metric-online" style="color: var(--success);">12 / 12<span class="metric-unit">盏</span></span>
+      </div>
+      <div class="metric-item">
+        <span class="metric-label">当前总功率</span>
+        <span class="metric-value tnum" id="metric-power" style="color: var(--accent);">1.80<span class="metric-unit">kW</span></span>
+      </div>
+      <div class="metric-item">
+        <span class="metric-label">今日模拟节电率</span>
+        <span class="metric-value tnum" id="metric-saving" style="color: var(--warning);">0.0<span class="metric-unit">%</span></span>
+      </div>
+    </div>
+  </header>
+
+  <!-- 左侧控制面板 -->
+  <aside class="left-panel glass-panel">
+    <div>
+      <div class="section-title">
+        <span>场景模式一键切换</span>
+        <span id="current-scene-label" style="color: var(--accent); font-size: 11px;">日常生产</span>
+      </div>
+      <div class="scene-grid">
+        <button class="scene-btn active" data-scene="normal">
+          <span class="scene-btn-title"><span class="dot" style="background:#e2f1ff;"></span>日常生产</span>
+          <span class="scene-btn-desc">全开 · 冷白 100%</span>
+        </button>
+        <button class="scene-btn" data-scene="eco">
+          <span class="scene-btn-title"><span class="dot" style="background:#ffd28a;"></span>节能值班</span>
+          <span class="scene-btn-desc">间隔开灯 · 低亮度</span>
+        </button>
+        <button class="scene-btn" data-scene="night">
+          <span class="scene-btn-title"><span class="dot" style="background:#64748b;"></span>全关 / 夜间</span>
+          <span class="scene-btn-desc">全部关闭 · 省电 100%</span>
+        </button>
+        <button class="scene-btn alarm" data-scene="alarm">
+          <span class="scene-btn-title"><span class="dot" style="background:#f87171;"></span>应急照明</span>
+          <span class="scene-btn-desc">应急灯 · 红光闪烁</span>
+        </button>
+      </div>
+    </div>
+
+    <div class="divider"></div>
+
+    <div>
+      <div class="section-title">
+        <span>分区域批量控制</span>
+        <span style="font-size: 11px; color: var(--text-muted);">3 区 / 12 盏</span>
+      </div>
+      <div class="zone-list" id="zone-controls"></div>
+    </div>
+  </aside>
+
+  <!-- 右侧单灯详情面板 -->
+  <aside class="right-panel glass-panel">
+    <div class="section-title" style="margin-bottom: 0;">
+      <span>单灯精细控制</span>
+      <span style="font-size: 11px; color: var(--text-muted);">点击平面灯位切换</span>
+    </div>
+
+    <div class="lamp-header-box">
+      <div>
+        <div class="lamp-id tnum" id="detail-id">L-A1</div>
+        <div class="lamp-zone-tag" id="detail-zone">A区 - 装配车间</div>
+      </div>
+      <label class="switch" title="单灯开关">
+        <input type="checkbox" id="detail-switch" checked />
+        <span class="switch-slider"></span>
+      </label>
+    </div>
+
+    <div class="stat-grid">
+      <div class="stat-box">
+        <div class="stat-box-label">运行状态</div>
+        <div class="stat-box-val" id="detail-status" style="color: var(--success);">运行中</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-box-label">当前功率</div>
+        <div class="stat-box-val tnum" id="detail-power">150 <span style="font-size:11px;color:var(--text-muted);font-weight:400;">W</span></div>
+      </div>
+    </div>
+
+    <div class="slider-row">
+      <span class="slider-label" style="width: 44px;">亮度</span>
+      <input type="range" id="detail-brightness" min="0" max="100" value="100" />
+      <span class="slider-val tnum" id="detail-brightness-val">100%</span>
+    </div>
+
+    <div>
+      <div class="section-title" style="margin-bottom: 7px;">
+        <span>色温切换</span>
+      </div>
+      <div class="color-btn-group" id="detail-color-group">
+        <button class="color-btn active" data-color="cool">
+          <span class="color-swatch" style="background: #e2f1ff;"></span>
+          <span>冷白光</span>
+        </button>
+        <button class="color-btn" data-color="warm">
+          <span class="color-swatch" style="background: #ffd28a;"></span>
+          <span>暖黄光</span>
+        </button>
+        <button class="color-btn" data-color="red">
+          <span class="color-swatch" style="background: #ff3b3b;"></span>
+          <span>应急红</span>
+        </button>
+      </div>
+    </div>
+
+    <div class="hint-box">
+      操作提示：按住画布空白处拖拽可平移平面图，滚轮缩放局部灯位；点击“上传底图”可临时替换为客户自己的工厂平面图（PNG/JPG）。
+    </div>
+  </aside>
+
+  <!-- 底部悬浮工具栏 -->
+  <div class="bottom-toolbar glass-panel">
+    <button class="tool-btn" id="btn-reset-view">重置视图</button>
+    <span class="zoom-badge tnum" id="zoom-badge">100%</span>
+    <label class="tool-btn" for="upload-bg-input" style="cursor: pointer;">
+      上传底图
+    </label>
+    <input type="file" id="upload-bg-input" accept="image/png,image/jpeg,image/webp" style="display: none;" />
+    <button class="tool-btn" id="btn-clear-bg" style="display: none;">恢复默认CAD图</button>
+  </div>
+
+  <script>
+    // ==================== 1. 基础数据定义 ====================
+    const RATED_POWER_W = 150;
+    const MAX_TOTAL_POWER_W = RATED_POWER_W * 12; // 1800W
+
+    const COLOR_MAP = {
+      cool: { label: '冷白光', core: '#e2f1ff', stroke: '#38bdf8', grad: 'url(#glow-cool)' },
+      warm: { label: '暖黄光', core: '#fef3c7', stroke: '#fbbf24', grad: 'url(#glow-warm)' },
+      red:  { label: '应急红', core: '#fecaca', stroke: '#ef4444', grad: 'url(#glow-red)' }
+    };
+
+    const ZONES = [
+      { id: 'A', name: 'A区 - 装配车间' },
+      { id: 'B', name: 'B区 - 仓储区' },
+      { id: 'C', name: 'C区 - 办公/检测区' }
+    ];
+
+    // 12 个灯具点位（精确对齐 SVG 坐标系 1200x700）
+    const lamps = [
+      // A区 4盏
+      { id: 'L-A1', zoneId: 'A', x: 153, y: 225, on: true, brightness: 100, color: 'cool', emergency: true },
+      { id: 'L-A2', zoneId: 'A', x: 323, y: 225, on: true, brightness: 100, color: 'cool', emergency: false },
+      { id: 'L-A3', zoneId: 'A', x: 153, y: 465, on: true, brightness: 100, color: 'cool', emergency: false },
+      { id: 'L-A4', zoneId: 'A', x: 323, y: 465, on: true, brightness: 100, color: 'cool', emergency: true },
+      // B区 4盏
+      { id: 'L-B1', zoneId: 'B', x: 515, y: 225, on: true, brightness: 100, color: 'cool', emergency: true },
+      { id: 'L-B2', zoneId: 'B', x: 685, y: 225, on: true, brightness: 100, color: 'cool', emergency: false },
+      { id: 'L-B3', zoneId: 'B', x: 515, y: 465, on: true, brightness: 100, color: 'cool', emergency: false },
+      { id: 'L-B4', zoneId: 'B', x: 685, y: 465, on: true, brightness: 100, color: 'cool', emergency: true },
+      // C区 4盏
+      { id: 'L-C1', zoneId: 'C', x: 890,  y: 225, on: true, brightness: 100, color: 'cool', emergency: true },
+      { id: 'L-C2', zoneId: 'C', x: 1040, y: 225, on: true, brightness: 100, color: 'cool', emergency: false },
+      { id: 'L-C3', zoneId: 'C', x: 890,  y: 475, on: true, brightness: 100, color: 'cool', emergency: false },
+      { id: 'L-C4', zoneId: 'C', x: 1040, y: 475, on: true, brightness: 100, color: 'cool', emergency: true }
+    ];
+
+    let selectedLampId = 'L-A1';
+    let activeScene = 'normal';
+
+    // ==================== 2. 2D 平面图平移与滚轮缩放 ====================
+    const viewport = document.getElementById('viewport');
+    const stage = document.getElementById('plan-stage');
+    const zoomBadge = document.getElementById('zoom-badge');
+
+    const viewState = { scale: 1, tx: 0, ty: 0 };
+
+    function applyTransform() {
+      stage.style.transform = `translate(${viewState.tx}px, ${viewState.ty}px) scale(${viewState.scale})`;
+      zoomBadge.textContent = `${Math.round(viewState.scale * 100)}%`;
+    }
+
+    function resetView() {
+      const vw = window.innerWidth;
+      const vh = window.innerHeight;
+      // 适配居中在左右面板之间
+      const availW = Math.max(400, vw - 620);
+      const availH = Math.max(300, vh - 140);
+      const fitScale = Math.min(availW / 1200, availH / 700, 1.05);
+      viewState.scale = Math.max(0.45, Number(fitScale.toFixed(2)));
+      viewState.tx = (vw - 1200 * viewState.scale) / 2;
+      viewState.ty = (vh - 700 * viewState.scale) / 2 + 12;
+      applyTransform();
+    }
+
+    let isPanning = false;
+    let panStart = { x: 0, y: 0 };
+
+    viewport.addEventListener('pointerdown', (e) => {
+      if (e.target.closest('.lamp-node')) return;
+      isPanning = true;
+      viewport.classList.add('grabbing');
+      panStart = { x: e.clientX - viewState.tx, y: e.clientY - viewState.ty };
+    });
+
+    window.addEventListener('pointermove', (e) => {
+      if (!isPanning) return;
+      viewState.tx = e.clientX - panStart.x;
+      viewState.ty = e.clientY - panStart.y;
+      applyTransform();
+    });
+
+    window.addEventListener('pointerup', () => {
+      isPanning = false;
+      viewport.classList.remove('grabbing');
+    });
+
+    viewport.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      const zoomFactor = e.deltaY < 0 ? 1.1 : 0.9;
+      const nextScale = Math.min(2.6, Math.max(0.35, viewState.scale * zoomFactor));
+      const ratio = nextScale / viewState.scale;
+
+      viewState.tx = e.clientX - (e.clientX - viewState.tx) * ratio;
+      viewState.ty = e.clientY - (e.clientY - viewState.ty) * ratio;
+      viewState.scale = nextScale;
+      applyTransform();
+    }, { passive: false });
+
+    document.getElementById('btn-reset-view').addEventListener('click', resetView);
+    window.addEventListener('resize', resetView);
+
+    // ==================== 3. SVG 灯具点位与径向光晕渲染 ====================
+    const SVG_NS = 'http://www.w3.org/2000/svg';
+    const glowLayer = document.getElementById('glow-layer');
+    const lampLayer = document.getElementById('lamp-layer');
+    const tooltip = document.getElementById('lamp-tooltip');
+
+    function getLampPowerW(lamp) {
+      if (!lamp.on || lamp.brightness <= 0) return 0;
+      return Math.round(RATED_POWER_W * (lamp.brightness / 100));
+    }
+
+    function renderSvgLamps() {
+      glowLayer.innerHTML = '';
+      lampLayer.innerHTML = '';
+
+      lamps.forEach((lamp) => {
+        const isLit = lamp.on && lamp.brightness > 0;
+        const cCfg = COLOR_MAP[lamp.color];
+        const isSelected = lamp.id === selectedLampId;
+        const isAlarmBlink = activeScene === 'alarm' && isLit && lamp.color === 'red';
+
+        // 1. 径向光晕（开灯时渲染）
+        if (isLit) {
+          const ratio = lamp.brightness / 100;
+          const glowRadius = 52 + 88 * ratio;
+          const glow = document.createElementNS(SVG_NS, 'circle');
+          glow.setAttribute('cx', lamp.x);
+          glow.setAttribute('cy', lamp.y);
+          glow.setAttribute('r', glowRadius.toFixed(1));
+          glow.setAttribute('fill', cCfg.grad);
+          glow.setAttribute('opacity', (0.28 + 0.72 * ratio).toFixed(2));
+          if (isAlarmBlink) glow.classList.add('alarm-flash');
+          glowLayer.appendChild(glow);
+        }
+
+        // 2. 灯具点位节点组
+        const g = document.createElementNS(SVG_NS, 'g');
+        g.setAttribute('class', 'lamp-node');
+        g.setAttribute('style', 'cursor: pointer;');
+
+        // 选中脉冲外圈
+        if (isSelected) {
+          const ring = document.createElementNS(SVG_NS, 'circle');
+          ring.setAttribute('cx', lamp.x);
+          ring.setAttribute('cy', lamp.y);
+          ring.setAttribute('r', '22');
+          ring.setAttribute('fill', 'none');
+          ring.setAttribute('stroke', '#38bdf8');
+          ring.setAttribute('stroke-width', '2');
+          ring.setAttribute('stroke-dasharray', '5 3');
+          ring.classList.add('lamp-select-ring');
+          g.appendChild(ring);
+        }
+
+        // 灯具外框
+        const outer = document.createElementNS(SVG_NS, 'circle');
+        outer.setAttribute('cx', lamp.x);
+        outer.setAttribute('cy', lamp.y);
+        outer.setAttribute('r', '13');
+        outer.setAttribute('fill', isLit ? '#0f172a' : '#111827');
+        outer.setAttribute('stroke', isLit ? cCfg.stroke : '#475569');
+        outer.setAttribute('stroke-width', isSelected ? '2.4' : '1.6');
+        g.appendChild(outer);
+
+        // 灯芯发光面
+        const core = document.createElementNS(SVG_NS, 'circle');
+        core.setAttribute('cx', lamp.x);
+        core.setAttribute('cy', lamp.y);
+        core.setAttribute('r', '6.5');
+        core.setAttribute('fill', isLit ? cCfg.core : '#334155');
+        if (isAlarmBlink) core.classList.add('alarm-flash');
+        g.appendChild(core);
+
+        // 编号标签
+        const label = document.createElementNS(SVG_NS, 'text');
+        label.setAttribute('x', lamp.x);
+        label.setAttribute('y', lamp.y + 27);
+        label.setAttribute('text-anchor', 'middle');
+        label.setAttribute('font-size', '11');
+        label.setAttribute('font-weight', isSelected ? '700' : '500');
+        label.setAttribute('fill', isSelected ? '#38bdf8' : (isLit ? '#e2e8f0' : '#64748b'));
+        label.textContent = lamp.id;
+        g.appendChild(label);
+
+        // 点击选中
+        g.addEventListener('click', (e) => {
+          e.stopPropagation();
+          selectedLampId = lamp.id;
+          syncAll();
+        });
+
+        // 悬停 Tooltip
+        g.addEventListener('mouseenter', (e) => {
+          const power = getLampPowerW(lamp);
+          const statusText = isLit ? (lamp.color === 'red' ? '应急亮起' : '开启') : '关闭';
+          tooltip.innerHTML = `
+            <div style="font-weight:600;color:#38bdf8;">${lamp.id}</div>
+            <div style="color:#cbd5e1;">状态：${statusText}</div>
+            <div style="color:#cbd5e1;">亮度：${isLit ? lamp.brightness : 0}% · ${power} W</div>
+          `;
+          tooltip.style.display = 'block';
+          tooltip.style.left = `${e.clientX + 14}px`;
+          tooltip.style.top = `${e.clientY + 14}px`;
+        });
+
+        g.addEventListener('mousemove', (e) => {
+          tooltip.style.left = `${e.clientX + 14}px`;
+          tooltip.style.top = `${e.clientY + 14}px`;
+        });
+
+        g.addEventListener('mouseleave', () => {
+          tooltip.style.display = 'none';
+        });
+
+        lampLayer.appendChild(g);
+      });
+    }
+
+    // ==================== 4. 面板构建与状态同步 ====================
+    const zoneContainer = document.getElementById('zone-controls');
+
+    function buildZoneControls() {
+      zoneContainer.innerHTML = '';
+      ZONES.forEach((zone) => {
+        const card = document.createElement('div');
+        card.className = 'zone-card';
+        card.innerHTML = `
+          <div class="zone-header">
+            <div>
+              <div class="zone-name">${zone.name}</div>
+              <div class="zone-meta tnum" id="zone-meta-${zone.id}">4/4 盏亮起 · 600 W</div>
+            </div>
+            <label class="switch" title="区域一键全开/全关">
+              <input type="checkbox" id="zone-sw-${zone.id}" checked />
+              <span class="switch-slider"></span>
+            </label>
+          </div>
+          <div class="slider-row">
+            <span class="slider-label">亮度</span>
+            <input type="range" id="zone-range-${zone.id}" min="0" max="100" value="100" />
+            <span class="slider-val tnum" id="zone-val-${zone.id}">100%</span>
+          </div>
+        `;
+        zoneContainer.appendChild(card);
+
+        card.querySelector(`#zone-sw-${zone.id}`).addEventListener('change', (e) => {
+          const isOn = e.target.checked;
+          activeScene = 'custom';
+          lamps.filter((l) => l.zoneId === zone.id).forEach((l) => {
+            l.on = isOn;
+            if (isOn && l.brightness === 0) l.brightness = 100;
+          });
+          syncAll();
+        });
+
+        card.querySelector(`#zone-range-${zone.id}`).addEventListener('input', (e) => {
+          const val = Number(e.target.value);
+          activeScene = 'custom';
+          lamps.filter((l) => l.zoneId === zone.id).forEach((l) => {
+            l.brightness = val;
+            l.on = val > 0;
+          });
+          syncAll();
+        });
+      });
+    }
+
+    function syncAll() {
+      renderSvgLamps();
+
+      // 顶部统计
+      const onlineCount = lamps.filter((l) => l.on && l.brightness > 0).length;
+      const totalPowerW = lamps.reduce((s, l) => s + getLampPowerW(l), 0);
+      const savingRate = Math.max(0, ((MAX_TOTAL_POWER_W - totalPowerW) / MAX_TOTAL_POWER_W) * 100);
+
+      document.getElementById('metric-online').innerHTML =
+        `${onlineCount} / ${lamps.length}<span class="metric-unit">盏</span>`;
+      document.getElementById('metric-power').innerHTML =
+        `${(totalPowerW / 1000).toFixed(2)}<span class="metric-unit">kW</span>`;
+      document.getElementById('metric-saving').innerHTML =
+        `${savingRate.toFixed(1)}<span class="metric-unit">%</span>`;
+
+      // 场景高亮
+      const sceneNames = {
+        normal: '日常生产',
+        eco: '节能值班',
+        night: '全关 / 夜间',
+        alarm: '应急照明',
+        custom: '自定义调节'
+      };
+      document.getElementById('current-scene-label').textContent = sceneNames[activeScene] || '自定义调节';
+      document.querySelectorAll('.scene-btn').forEach((btn) => {
+        btn.classList.toggle('active', btn.dataset.scene === activeScene);
+      });
+
+      // 区域卡片
+      ZONES.forEach((zone) => {
+        const zLamps = lamps.filter((l) => l.zoneId === zone.id);
+        const litLamps = zLamps.filter((l) => l.on && l.brightness > 0);
+        const zPower = zLamps.reduce((s, l) => s + getLampPowerW(l), 0);
+        const avgBri = litLamps.length
+          ? Math.round(litLamps.reduce((s, l) => s + l.brightness, 0) / litLamps.length)
+          : 0;
+
+        document.getElementById(`zone-meta-${zone.id}`).textContent =
+          `${litLamps.length}/${zLamps.length} 盏亮起 · ${zPower} W`;
+        document.getElementById(`zone-sw-${zone.id}`).checked = litLamps.length > 0;
+        document.getElementById(`zone-range-${zone.id}`).value = avgBri;
+        document.getElementById(`zone-val-${zone.id}`).textContent = `${avgBri}%`;
+      });
+
+      // 右侧选中单灯
+      const lamp = lamps.find((l) => l.id === selectedLampId) || lamps[0];
+      const zoneObj = ZONES.find((z) => z.id === lamp.zoneId);
+      const isLit = lamp.on && lamp.brightness > 0;
+      const powerW = getLampPowerW(lamp);
+
+      document.getElementById('detail-id').textContent = lamp.id;
+      document.getElementById('detail-zone').textContent = zoneObj.name;
+      document.getElementById('detail-switch').checked = isLit;
+
+      const statusEl = document.getElementById('detail-status');
+      if (isLit) {
+        statusEl.textContent = lamp.color === 'red' ? '应急亮起' : '运行中';
+        statusEl.style.color = lamp.color === 'red' ? 'var(--danger)' : 'var(--success)';
+      } else {
+        statusEl.textContent = '已关闭';
+        statusEl.style.color = 'var(--text-muted)';
+      }
+
+      document.getElementById('detail-power').innerHTML =
+        `${powerW} <span style="font-size:11px;color:var(--text-muted);font-weight:400;">W</span>`;
+      document.getElementById('detail-brightness').value = isLit ? lamp.brightness : 0;
+      document.getElementById('detail-brightness-val').textContent = `${isLit ? lamp.brightness : 0}%`;
+
+      document.querySelectorAll('#detail-color-group .color-btn').forEach((btn) => {
+        btn.classList.toggle('active', btn.dataset.color === lamp.color);
+      });
+    }
+
+    // 场景切换
+    document.querySelectorAll('.scene-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const mode = btn.dataset.scene;
+        activeScene = mode;
+        if (mode === 'normal') {
+          lamps.forEach((l) => { l.on = true; l.brightness = 100; l.color = 'cool'; });
+        } else if (mode === 'eco') {
+          lamps.forEach((l, i) => {
+            const keep = i % 2 === 0;
+            l.on = keep;
+            l.brightness = keep ? 35 : 0;
+            l.color = 'warm';
+          });
+        } else if (mode === 'night') {
+          lamps.forEach((l) => { l.on = false; l.brightness = 0; });
+        } else if (mode === 'alarm') {
+          lamps.forEach((l) => {
+            l.on = l.emergency;
+            l.brightness = l.emergency ? 100 : 0;
+            if (l.emergency) l.color = 'red';
+          });
+        }
+        syncAll();
+      });
+    });
+
+    // 右侧单灯控制
+    document.getElementById('detail-switch').addEventListener('change', (e) => {
+      const lamp = lamps.find((l) => l.id === selectedLampId);
+      if (!lamp) return;
+      activeScene = 'custom';
+      lamp.on = e.target.checked;
+      if (lamp.on && lamp.brightness === 0) lamp.brightness = 100;
+      syncAll();
+    });
+
+    document.getElementById('detail-brightness').addEventListener('input', (e) => {
+      const lamp = lamps.find((l) => l.id === selectedLampId);
+      if (!lamp) return;
+      activeScene = 'custom';
+      const val = Number(e.target.value);
+      lamp.brightness = val;
+      lamp.on = val > 0;
+      syncAll();
+    });
+
+    document.querySelectorAll('#detail-color-group .color-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const lamp = lamps.find((l) => l.id === selectedLampId);
+        if (!lamp) return;
+        activeScene = 'custom';
+        lamp.color = btn.dataset.color;
+        if (!lamp.on) {
+          lamp.on = true;
+          if (lamp.brightness === 0) lamp.brightness = 80;
+        }
+        syncAll();
+      });
+    });
+
+    // ==================== 5. 上传本地工厂平面底图（PNG/JPG） ====================
+    const uploadInput = document.getElementById('upload-bg-input');
+    const customBgImg = document.getElementById('custom-bg-image');
+    const defaultCadLayer = document.getElementById('default-cad-layer');
+    const btnClearBg = document.getElementById('btn-clear-bg');
+
+    uploadInput.addEventListener('change', (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        customBgImg.setAttribute('href', ev.target.result);
+        customBgImg.style.display = 'block';
+        defaultCadLayer.style.opacity = '0.18';
+        btnClearBg.style.display = 'inline-flex';
+      };
+      reader.readAsDataURL(file);
+    });
+
+    btnClearBg.addEventListener('click', () => {
+      customBgImg.style.display = 'none';
+      customBgImg.removeAttribute('href');
+      defaultCadLayer.style.opacity = '1';
+      btnClearBg.style.display = 'none';
+      uploadInput.value = '';
+    });
+
+    // 启动初始化
+    buildZoneControls();
+    resetView();
+    syncAll();
+  </script>
+</body>
+</html>

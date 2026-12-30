@@ -100,7 +100,7 @@
                 v-model="query.keyword"
                 placeholder="搜索姓名、账号或手机号"
                 clearable
-                class="!w-52"
+                class="!w-64"
                 @keyup.enter="handleSearch"
                 @clear="handleSearch"
               >

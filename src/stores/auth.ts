@@ -197,3 +197,12 @@ export const useAuthStore = defineStore('auth', () => {
     refreshFromDb
   }
 })
+
+// 开发期热更新 seed / db 时自动同步左侧菜单，无需手动整页刷新
+const hot = (import.meta as unknown as { hot?: { accept: (deps: string[], cb: () => void) => void } }).hot
+if (hot) {
+  hot.accept(['@/mock/db', '@/mock/seed'], () => {
+    const store = useAuthStore()
+    store.refreshFromDb()
+  })
+}

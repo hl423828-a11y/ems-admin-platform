@@ -1,12 +1,13 @@
 <template>
   <div class="flex flex-col lg:flex-row gap-4 items-start">
-    <!-- 左侧树形导航面板（232px，与能耗统计一致） -->
+    <!-- 左侧树形导航面板（252px，与能耗统计一致） -->
     <aside
       v-show="!treeCollapsed"
-      class="w-full lg:w-[232px] shrink-0 rounded-[8px] border border-[var(--ems-border)] bg-[var(--ems-surface)] flex flex-col overflow-hidden lg:sticky lg:top-0 lg:h-[calc(100vh-88px)]"
+      class="w-full lg:w-[252px] shrink-0 rounded-[8px] border border-[var(--ems-border)] bg-[var(--ems-surface)] flex flex-col overflow-hidden lg:sticky lg:top-0 lg:h-[calc(100vh-88px)]"
     >
       <div class="p-3 border-b border-[var(--ems-border)] space-y-2.5">
         <div
+          v-if="!isDeptOnly"
           class="grid grid-cols-2 p-0.5 rounded-[6px] bg-[var(--ems-surface-muted)] border border-[var(--ems-border-subtle)]"
         >
           <button
@@ -87,7 +88,7 @@
                 :stroke-width="1.5"
                 class="text-[var(--ems-text-muted)] shrink-0"
               />
-              <span class="truncate">{{ node.label }}</span>
+              <span class="truncate" :title="node.label">{{ node.label }}</span>
             </div>
           </template>
         </el-tree>
@@ -321,14 +322,15 @@
           >
             <template #default="{ row }">
               <span class="tnum text-[var(--ems-text-secondary)]">
-                {{ row.baseline.toLocaleString() }}
+                {{ row.baseline > 0 ? row.baseline.toLocaleString() : '—' }}
               </span>
             </template>
           </el-table-column>
 
           <el-table-column prop="diff" label="增减量" align="right" width="124">
             <template #default="{ row }">
-              <span class="tnum" :class="row.diff <= 0 ? 'text-[#059669]' : 'text-[#DC2626]'">
+              <span v-if="row.baseline <= 0" class="tnum text-[var(--ems-text-muted)]">—</span>
+              <span v-else class="tnum" :class="row.diff <= 0 ? 'text-[#059669]' : 'text-[#DC2626]'">
                 {{ row.diff > 0 ? '+' : '' }}{{ row.diff.toLocaleString() }}
               </span>
             </template>
@@ -336,7 +338,8 @@
 
           <el-table-column prop="rate" :label="isYoy ? '同比' : '环比'" align="right" width="110">
             <template #default="{ row }">
-              <span class="tnum font-medium" :class="row.rate <= 0 ? 'text-[#059669]' : 'text-[#DC2626]'">
+              <span v-if="row.baseline <= 0" class="tnum text-[var(--ems-text-muted)]">—</span>
+              <span v-else class="tnum font-medium" :class="row.rate <= 0 ? 'text-[#059669]' : 'text-[#DC2626]'">
                 {{ row.rate > 0 ? '+' : '' }}{{ row.rate }}%
               </span>
             </template>
@@ -364,6 +367,7 @@ import {
 import * as echarts from 'echarts'
 import { getEnergyMomApi, getEnergyYoyApi, getStatisticsTreeApi } from '@/api/energy'
 import { useAppStore } from '@/stores/app'
+import { useAuthStore } from '@/stores/auth'
 import type {
   EnergyComparePoint,
   EnergyCompareResult,
@@ -377,9 +381,11 @@ const props = defineProps<{
 }>()
 
 const appStore = useAppStore()
+const authStore = useAuthStore()
 const isYoy = computed(() => props.mode === 'yoy')
+const isDeptOnly = computed(() => authStore.effectiveDataScope.scope === 'DEPT')
 
-const treeMode = ref<StatisticsTreeMode>('area')
+const treeMode = ref<StatisticsTreeMode>(isDeptOnly.value ? 'department' : 'area')
 const treeCollapsed = ref(false)
 const treeKeyword = ref('')
 const treeData = ref<StatisticsTreeNode[]>([])
